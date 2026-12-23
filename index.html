@@ -21,20 +21,22 @@
 
 <div class="w"><p id="alm" class="grave" role="alert" hidden>No pude guardar en este teléfono. Descarga una copia ahora para no perder las lecturas.</p><p id="pant" class="grave" role="alert" hidden>Este teléfono no deja mantener la pantalla encendida. Desactiva el bloqueo automático mientras dura la prueba, o no oirás los avisos.</p></div>
 <nav class="w fila"><div class="fila" role="group" aria-label="Fase"><button id="fb">Bombeo</button><button id="fr">Recuperación</button></div><div class="fila" role="group" aria-label="Tipo de gráfica"><button id="vs">Semilog</button><button id="vd">Derivada</button></div></nav>
+<div class="w"><div class="fila" id="pozos" role="group" aria-label="Pozo"></div><div id="dpz" hidden></div></div>
 <svg id="fig" role="img" aria-label="Abatimiento contra tiempo"><g id="g"></g><g id="hs"></g></svg>
 <div class="w"><p class="s" id="gp"></p>
-  <div id="cifras" class="cf"></div><div id="avisos" class="av" role="status"></div></div>
+  <div id="cifras" class="cf"></div><div id="comp-p"></div><div id="avisos" class="av" role="status"></div></div>
 
 <main class="w">
 <section><h2 id="tl">Lecturas de bombeo</h2>
   <p class="s" id="ejn">Datos de ejemplo inventados, con una lectura mal digitada a propósito.</p>
-  <form id="nl"><label for="xt">Minuto<input id="xt" inputmode="decimal" autocomplete="off"></label><label for="xn">Nivel, m<input id="xn" inputmode="decimal" autocomplete="off"></label><label for="xq">Caudal, L/s<input id="xq" inputmode="decimal" autocomplete="off"></label><button class="p">Guardar</button></form>
+  <form id="nl"><label for="xt">Minuto<input id="xt" inputmode="decimal" autocomplete="off"></label><label for="xn">Nivel, m<input id="xn" inputmode="decimal" autocomplete="off"></label><label for="xq" id="cq">Caudal, L/s<input id="xq" inputmode="decimal" autocomplete="off"></label><button class="p">Guardar</button></form>
   <p class="s" id="msg" role="status">Nivel medido desde la boca del pozo hasta el agua.</p>
   <div id="lista"></div>
   <details><summary>Pegar lecturas desde Excel</summary><p class="s">Una por línea: minuto, nivel y, si lo tienes, caudal. Reemplaza las de esta fase.</p><textarea id="pst" aria-label="Lecturas para pegar" placeholder="1  14,35  8,0"></textarea><button id="pbt">Cargar lecturas</button></details>
   <details><summary>Prueba escalonada</summary><p class="s">Un escalón por línea: caudal en L/s y nivel al final del escalón, en m. Todos los escalones deben durar lo mismo. El abatimiento se mide desde el nivel estático (minuto 0).</p><textarea id="ept" aria-label="Escalones: caudal y nivel" placeholder="4  13,20"></textarea><div id="esr" role="status"></div></details>
 </section>
 <section><h2>Datos de la prueba</h2><div id="datos"></div>
+  <details><summary>Calcular el caudal por aforo</summary><div id="afo"><label for="afv">Volumen del recipiente, L<input id="afv" inputmode="decimal"></label><label for="aft">Tiempos de llenado, en segundos<input id="aft" placeholder="2,30 2,19 2,26"></label></div><p class="s" id="afr" role="status"></p><button id="afu">Usar este caudal</button></details>
   <details><summary>Datos para el informe</summary><div id="dinf"></div></details>
   <h2 class="sep">Guardar</h2><div class="fila"><button id="pdf" class="p">Informe PDF</button><button id="comp" hidden>Compartir informe</button><button id="csv">Descargar CSV</button><button id="json">Descargar copia</button><label class="bt" for="abrir">Abrir copia<input id="abrir" type="file" accept=".json,application/json"></label></div>
   <p class="s" id="gmsg" role="status">Todo se guarda solo en este navegador. Descarga una copia al terminar.</p>

@@ -1,10 +1,10 @@
 // Informe en PDF. Recibe el constructor de jsPDF para poder probarlo en Node.
-import { num, es, dur, tb, analizar, evaluar, analizarEscalonada } from './analisis.js';
+import { num, es, dur, tb, analizar, evaluar, analizarEscalonada, vistaPozo } from './analisis.js';
 
 const AZUL = [7, 80, 105], AGUA = [211, 235, 242], TINTA = [12, 36, 48], GRIS = [74, 98, 109], LINEA = [195, 210, 216], ROJO = [198, 42, 18];
 const M = 18, ANCHO = 215.9 - 2 * M, FONDO = 258;
 // Las fuentes estándar del PDF solo traen el alfabeto latino
-const limpio = t => String(t ?? '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014\u2212]/g, '-').replace(/[^\n\x20-\x7e\xa0-\xff]/g, '');
+const limpio = t => String(t ?? '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014\u2212]/g, '-').replace(/\u0394/g, 'd').replace(/[^\n\x20-\x7e\xa0-\xff]/g, '');
 
 export function crearInforme(jsPDF, E) {
   const d = new jsPDF({ unit: 'mm', format: 'letter' }), p = E.p;
@@ -31,7 +31,7 @@ export function crearInforme(jsPDF, E) {
   // Datos generales
   const b = analizar(E, 'b'), r = analizar(E, 'r'), rb = evaluar(E, b), rr = evaluar(E, r), obs = num(p.r) > 0, ult = b.B.at(-1);
   const u = (v, x) => isFinite(num(v)) ? `${String(v).replace('.', ',')} ${x}` : '', fecha = /^(\d{4})-(\d\d)-(\d\d)$/.exec(p.fecha || '');
-  const ficha = [['Cliente', p.cliente], ['Fecha', fecha ? `${fecha[3]}/${fecha[2]}/${fecha[1]}` : p.fecha], ['Coordenadas', p.coord], ['Profundidad del pozo', u(p.prof, 'm')], ['Diámetro del pozo', u(p.d, 'm')], ['Bomba', p.equipo], ['Profundidad de la bomba', u(p.bomba, 'm')], ['Espesor saturado', u(p.b, 'm')], ['Caudal', b.q > 0 ? es(b.q) + ' L/s' : ''], ['Duración del bombeo', tb(E) > 0 ? dur(tb(E)) : ''], ['Nivel estático', u(p.n0, 'm')], [obs ? 'Nivel final en el pozo de observación' : 'Nivel dinámico final', ult ? es(num(p.n0) + ult.sr, 2) + ' m' : ''], ['Abatimiento final', ult ? es(ult.sr, 2) + ' m' : ''], ['Niveles medidos en', obs ? `Pozo de observación a ${u(p.r, 'm')}` : 'Pozo bombeado']].filter(x => x[1]);
+  const ficha = [['Cliente', p.cliente], ['Fecha', fecha ? `${fecha[3]}/${fecha[2]}/${fecha[1]}` : p.fecha], ['Coordenadas', p.coord], ['Profundidad del pozo', u(p.prof, 'm')], ['Diámetro del pozo', u(p.d, 'm')], ['Bomba', p.equipo], ['Profundidad de la bomba', u(p.bomba, 'm')], ['Espesor saturado', u(p.b, 'm')], ['Caudal', b.q > 0 ? es(b.q) + ' L/s' : ''], ['Aforo', num(p.afv) > 0 && p.aft ? `Recipiente de ${es(num(p.afv))} L` : ''], ['Duración del bombeo', tb(E) > 0 ? dur(tb(E)) : ''], ['Nivel estático', u(p.n0, 'm')], [obs ? 'Nivel final en el pozo de observación' : 'Nivel dinámico final', ult ? es(num(p.n0) + ult.sr, 2) + ' m' : ''], ['Abatimiento final', ult ? es(ult.sr, 2) + ' m' : ''], ['Niveles medidos en', obs ? `Pozo de observación a ${u(p.r, 'm')}` : E.pozos?.length ? `Pozo bombeado y ${E.pozos.length} de observación` : 'Pozo bombeado']].filter(x => x[1]);
   titulo('Datos de la prueba');
   for (let i = 0; i < ficha.length; i += 2) {
     const F = ficha.slice(i, i + 2).map(([n, v]) => { letra(10.5, true); return [n, d.splitTextToSize(limpio(v), ANCHO / 2 - 6)]; }), h = 5.5 + Math.max(...F.map(f => f[1].length)) * 4.8;
@@ -47,6 +47,13 @@ export function crearInforme(jsPDF, E) {
   seccion('Bombeo', b, rb, b.r && `Método de Cooper-Jacob, con las lecturas entre los minutos ${es(b.w[0])} y ${es(b.w[1])} (franja sombreada).`);
   if (r.P.length) seccion('Recuperación', r, rr, r.r && `Método de recuperación de Theis, con las lecturas entre t/t' = ${es(r.w[0])} y ${es(r.w[1])} (franja sombreada).`);
 
+  // Pozos de observación
+  const Ob = (E.pozos ?? []).map((_, k) => { const z = vistaPozo(E, k), b = analizar(z, 'b'), r = analizar(z, 'r'); return { z, b, r, vb: evaluar(z, b), vr: evaluar(z, r), n: limpio(z.p.nombre) || `Observación ${k + 1}` }; }).filter(o => o.b.P.length || o.r.P.length);
+  for (const o of Ob) {
+    if (o.b.P.length) seccion(`${o.n}${num(o.z.p.r) > 0 ? `, a ${es(num(o.z.p.r))} m` : ''}`, o.b, o.vb, o.b.r && `Pozo de observación, método de Cooper-Jacob, con las lecturas entre los minutos ${es(o.b.w[0])} y ${es(o.b.w[1])} (franja sombreada).`);
+    if (o.r.P.length) seccion(`${o.n}, recuperación`, o.r, o.vr, o.r.r && `Método de recuperación de Theis, con las lecturas entre t/t' = ${es(o.r.w[0])} y ${es(o.r.w[1])} (franja sombreada).`);
+  }
+
   // Prueba escalonada
   const esc = analizarEscalonada(E);
   if (esc.r?.valida) {
@@ -61,6 +68,7 @@ export function crearInforme(jsPDF, E) {
   // Interpretación
   const I = [...rb.informe, ...(esc.r?.valida ? esc.informe : []), ...(r.P.length ? rr.informe : ['No se registraron lecturas de recuperación, que ayudarían a verificar la transmisividad.'])];
   if (b.r && r.r) { const k = Math.max(b.r.T, r.r.T) / Math.min(b.r.T, r.r.T); I.unshift(`La transmisividad del bombeo (${es(b.r.T)} m²/día) y la de la recuperación (${es(r.r.T)} m²/día) ${k < 1.25 ? 'son consistentes entre sí' : `difieren ${es(k)} veces, así que conviene revisar los tramos elegidos y las condiciones de la prueba`}.`); }
+  for (const o of Ob) for (const t of [...o.vb.informe, ...(o.r.P.length ? o.vr.informe : [])]) I.push(`${o.n}: ${t}`);
   titulo('Interpretación', 26); I.forEach(punto); y += 4;
   if (String(p.obs || '').trim()) { titulo('Observaciones', 24); parrafo(p.obs); y += 4; }
 
@@ -71,14 +79,18 @@ export function crearInforme(jsPDF, E) {
   // Tabla de campo
   const X = [0, 38, 66, 94, 126].map(x => M + x);
   const cab = () => { d.setFillColor(...AZUL); d.rect(M, y - 4.6, ANCHO, 7, 'F'); letra(9.5, true, [255, 255, 255]); ['Fase', 'Minuto', 'Nivel (m)', 'Caudal (L/s)', 'Abatimiento (m)'].forEach((t, i) => d.text(t, X[i] + 2, y)); d.text('Usada', M + ANCHO - 2, y, { align: 'right' }); y += 7; };
-  titulo('Tabla de campo', 40); cab();
-  if (isFinite(num(p.n0))) { letra(9.5, true); ['Estático', '0', es(num(p.n0), 2), '-', '0,00'].forEach((t, i) => d.text(t, X[i] + 2, y)); d.text('Sí', M + ANCHO - 2, y, { align: 'right' }); d.setDrawColor(...LINEA); d.setLineWidth(.1); d.line(M, y + 1.5, M + ANCHO, y + 1.5); y += 5.2; }
-  for (const A of [b, r]) for (const q of A.P) {
-    if (y + 5 > FONDO) { pagina(); cab(); }
-    const l = E.L[q.id], no = q.off || A.idm.has(q.id); letra(9.5, false, no ? ROJO : TINTA);
-    [A.f === 'b' ? 'Bombeo' : 'Recuperación', es(q.t), es(num(l.n), 2), es(num(l.q), 2) || '-', es(q.sr, 2)].forEach((t, i) => d.text(t, X[i] + 2, y)); d.text(no ? 'No' : 'Sí', M + ANCHO - 2, y, { align: 'right' });
-    d.setDrawColor(...LINEA); d.setLineWidth(.1); d.line(M, y + 1.5, M + ANCHO, y + 1.5); y += 5.2;
-  }
+  const tabla = (nombre, z, B, R) => {
+    titulo(nombre, 40); cab();
+    const fila = (V, no, negrita) => { if (y + 5 > FONDO) { pagina(); cab(); } letra(9.5, negrita, no ? ROJO : TINTA); V.forEach((t, i) => d.text(t, X[i] + 2, y)); d.text(no ? 'No' : 'Sí', M + ANCHO - 2, y, { align: 'right' }); d.setDrawColor(...LINEA); d.setLineWidth(.1); d.line(M, y + 1.5, M + ANCHO, y + 1.5); y += 5.2; };
+    const n0 = num(z.p.n0); if (isFinite(n0)) fila(['Estático', '0', es(n0, 2), '-', '0,00'], false, true);
+    for (const A of [B, R]) {
+      const cero = A.f === 'r' && z.L.find(l => l.f === 'r' && num(l.t) === 0); if (cero) fila(['Recuperación', '0', es(num(cero.n), 2), '-', es(num(cero.n) - n0, 2)], false);
+      for (const q of A.P) { const l = z.L[q.id]; fila([A.f === 'b' ? 'Bombeo' : 'Recuperación', es(q.t), es(num(l.n), 2), es(num(l.q), 2) || '-', es(q.sr, 2)], q.off || A.idm.has(q.id)); }
+    }
+    y += 6;
+  };
+  tabla(Ob.length ? 'Tabla de campo, pozo bombeado' : 'Tabla de campo', E, b, r);
+  for (const o of Ob) tabla(`Tabla de campo, ${o.n}`, o.z, o.b, o.r);
 
   const n = d.getNumberOfPages();
   for (let i = 1; i <= n; i++) { d.setPage(i); letra(9, false, GRIS); d.text(limpio(p.nombre || 'Prueba de bombeo').slice(0, 70), M, 270); d.text(`Página ${i} de ${n}`, M + ANCHO, 270, { align: 'right' }); }

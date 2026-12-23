@@ -29,8 +29,9 @@ test('Detecta barrera y recarga, y calla en acuífero ideal', () => {
 });
 test('Horario de la planilla de campo', () => {
   const L = []; for (let t = siguienteLectura(0); t <= 900; t = siguienteLectura(t)) L.push(t);
-  assert.deepEqual(L, [2, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 90, 105, 120, 140, 160, 180, 210, 240, 270, 300, 330, 360, 420, 480, 540, 600, 660, 720, 780, 840, 900]);
-  assert.equal(siguienteLectura(725.5), 780);
+  assert.deepEqual(L, [2, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 90, 105, 120, 140, 160, 180, 210, 240, 270, 300, 330, 360, 420, 480, 540, 600, 660, 720, 780, 900]);
+  assert.equal(siguienteLectura(725.5), 780); assert.equal(siguienteLectura(1300), 1440); assert.equal(siguienteLectura(1440), 1620);
+  assert.equal(siguienteLectura(0, 'r'), 5); assert.equal(siguienteLectura(10, 'r'), 12); assert.equal(siguienteLectura(220, 'r'), 310); assert.equal(siguienteLectura(400, 'r'), 490);
 });
 test('Encuentra la estabilización y calla si el nivel sigue bajando', () => {
   const f = g => [...ts, 2000, 3000].map(t => ({ t, s: g(Math.log10(t)) }));

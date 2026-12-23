@@ -1,13 +1,19 @@
 // Análisis de una prueba completa: une las lecturas con las fórmulas y redacta resultados y avisos. Sin interfaz.
-import { cooperJacob, recuperacion, sospechosas, cambioPendiente, tramo, nivelBomba, estabilizacion, tiempoAlmacenamiento, corregirLibre, derivada, tramoRadial, regimen, finAlmacenamiento, fraccionAlmacenada, abatimientoTheis, abatimientoPozo, escalonada } from './calculo.js';
+import { cooperJacob, recuperacion, sospechosas, cambioPendiente, tramo, nivelBomba, estabilizacion, tiempoAlmacenamiento, corregirLibre, derivada, tramoRadial, regimen, finAlmacenamiento, fraccionAlmacenada, abatimientoTheis, abatimientoPozo, escalonada, radioInfluencia } from './calculo.js';
 
 export const num = v => parseFloat(String(v ?? '').replace(',', '.'));
 export const es = (v, d) => !isFinite(v) ? '' : (d != null ? v.toFixed(d) : v >= 1000 ? String(Math.round(v)) : String(+v.toPrecision(3))).replace('.', ',');
 export const dur = m => m < 120 ? `${es(m)} min` : `${es(m / 60)} h`;
 
 export const tb = E => { const v = num(E.p.tb); return v > 0 ? v : Math.max(0, ...E.L.filter(l => l.f === 'b').map(l => num(l.t)).filter(isFinite)); };
+// Un pozo de observación visto como si fuera la prueba: su distancia, nivel estático y lecturas, con el caudal y la duración del bombeo.
+// L y win son los originales, así que lo que se edite en la vista queda en la prueba. k < 0 es el pozo bombeado.
+export function vistaPozo(E, k) {
+  const o = E.pozos?.[k];
+  return o ? { ...E, esObs: true, Lq: E.L, L: o.L, win: o.win, p: { ...E.p, nombre: o.nombre, n0: o.n0, r: o.r, tb: String(tb(E)), d: '', bomba: '' } } : E;
+}
 export const caudal = E => {
-  const Q = E.L.filter(l => l.f === 'b' && !l.off && num(l.q) > 0).map(l => num(l.q));
+  const Q = (E.Lq ?? E.L).filter(l => l.f === 'b' && !l.off && num(l.q) > 0).map(l => num(l.q));
   return num(E.p.q) > 0 ? num(E.p.q) : Q.length ? Q.reduce((a, b) => a + b, 0) / Q.length : NaN;
 };
 // x: tiempo (bombeo) o t/t' (recuperación); s: abatimiento
@@ -16,7 +22,7 @@ export const puntos = (E, f = E.fase) => E.L.map((l, id) => ({ id, f: l.f, t: nu
 
 // Caudal de cada momento del bombeo: el de la última lectura que lo trae. null si el caudal fue constante (dentro de 5 %).
 export function caudalEn(E, q) {
-  const Q = E.L.filter(l => l.f === 'b' && !l.off && num(l.q) > 0 && num(l.t) > 0).map(l => ({ t: num(l.t), q: num(l.q) })).sort((a, b) => a.t - b.t);
+  const Q = (E.Lq ?? E.L).filter(l => l.f === 'b' && !l.off && num(l.q) > 0 && num(l.t) > 0).map(l => ({ t: num(l.t), q: num(l.q) })).sort((a, b) => a.t - b.t);
   if (Q.length < 2 || !(q > 0) || !Q.some(x => Math.abs(x.q / q - 1) > .05)) return null;
   return t => (Q.findLast(x => x.t <= t) ?? Q[0]).q;
 }
@@ -34,7 +40,9 @@ export function analizar(E, f = E.fase) {
   const V = w ? B.filter(p => p.x >= w[0] * .999 && p.x <= w[1] * 1.001) : [];
   const r = f === 'b' ? cooperJacob(V, { q, r: num(E.p.r) }) : recuperacion(V, { q, tb: tb(E) });
   const b = num(E.p.b), libre = r && f === 'b' && b > 0 ? cooperJacob(V.map(p => ({ ...p, s: corregirLibre(p.s, b) })), { q }) : null;
-  return { f, P, U, B, V, w, malas, idm, r, q, est, b, libre, D, rad, radial, reg, norm: !!qt, modelo: f === 'b' ? modelo(E, r, q) : null };
+  // Como en la planilla de Excel: la línea de tendencia de todas las lecturas usadas, sin escoger tramo ni corregir caudal
+  const planilla = f === 'b' && U.length > 2 ? cooperJacob(U.map(p => ({ t: p.t, s: p.sr })), { q }) : null;
+  return { planilla, f, P, U, B, V, w, malas, idm, r, q, est, b, libre, D, rad, radial, reg, norm: !!qt, modelo: f === 'b' ? modelo(E, r, q) : null };
 }
 
 // Curva teórica para comparar con las lecturas de bombeo: Theis en un pozo de observación,
@@ -50,13 +58,23 @@ function modelo(E, r, q) {
 // cifras: [valor, nombre]. alertas y notas: para el campo. informe: las mismas observaciones, redactadas para el PDF.
 export function evaluar(E, A) {
   const { f, r, q, B } = A, cifras = [], alertas = [], notas = [], informe = [];
-  const obs = num(E.p.r) > 0, ult = B.at(-1), n0 = num(E.p.n0), zb = num(E.p.bomba);
+  const obs = num(E.p.r) > 0 || !!E.esObs, ult = B.at(-1), n0 = num(E.p.n0), zb = num(E.p.bomba);
+  if (E.esObs && f === 'b' && B.length >= 5 && Math.max(...B.map(p => p.sr)) < .02) { // el bombeo no llegó a este pozo
+    const t = `El nivel de este pozo no bajó en ${dur(ult.t)} de bombeo${num(E.p.r) > 0 ? `, a ${es(num(E.p.r))} m del pozo bombeado` : ''}. No se puede calcular la transmisividad con él.`;
+    return { cifras, alertas, notas: [t], informe: [t] };
+  }
+  if (E.esObs && !(num(E.p.r) > 0)) notas.push('Escribe la distancia al pozo bombeado para calcular el almacenamiento.');
   if (r) {
     cifras.push([es(r.T) + ' m²/día', 'Transmisividad'], [es(r.ds, 2) + ' m', 'Cambio por ciclo logarítmico'], [es(r.r2, 3), `Ajuste R², ${r.n} lecturas`]);
     if (r.rango) cifras.push([`${es(r.rango[0])} a ${es(r.rango[1])}`, 'Rango de T al 95 %, m²/día']);
     if (f === 'b' && !obs && ult?.s > 0) cifras.push([es(q / ult.s) + ' L/s/m', `Capacidad específica a ${dur(ult.t)}`]);
     if (f === 'b' && A.b > 0) cifras.push([es(r.T / A.b) + ' m/día', 'Conductividad hidráulica']);
     if (r.S) cifras.push([r.S.toExponential(1).replace('.', ','), 'Almacenamiento']);
+    if (r.S && tb(E) > 0) cifras.push([es(radioInfluencia(r.T, r.S, tb(E))) + ' m', `Radio de influencia a ${dur(tb(E))}`]);
+    if (A.planilla && Math.abs(A.planilla.T / r.T - 1) > .02) {
+      cifras.push([es(A.planilla.T) + ' m²/día', 'T con todas las lecturas']);
+      informe.push(`Con la línea de tendencia de todas las lecturas (Δs = ${es(A.planilla.ds, 2)} m), la transmisividad sería ${es(A.planilla.T)} m²/día.`);
+    }
   }
   if (!isFinite(n0)) notas.push('Falta el minuto 0, el nivel estático. Sin él no se puede calcular el abatimiento.');
   if (!(q > 0)) notas.push('Escribe el caudal para calcular la transmisividad.');

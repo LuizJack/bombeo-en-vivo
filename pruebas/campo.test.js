@@ -8,7 +8,9 @@ test('La alarma sigue el horario y se pone al día si se saltaron lecturas', () 
   assert.equal(lecturaPendiente(5, 5.5), 10);
   assert.equal(lecturaPendiente(5.3, 6), 10);
   assert.equal(lecturaPendiente(118, 118.5), 140);
-  assert.equal(lecturaPendiente(778, 778), 840);
+  assert.equal(lecturaPendiente(778, 778), 900);
+  assert.equal(lecturaPendiente(0, 1, 'r'), 5);
+  assert.equal(lecturaPendiente(10, 15, 'r'), 14);
   assert.equal(lecturaPendiente(5, 31), 30);
 });
 test('Mover una barra no congela la otra', () => {

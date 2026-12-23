@@ -64,10 +64,10 @@ export function recuperacion(lecturas, { q, tb }) {
 }
 
 // Lecturas que se salen de la línea entre sus vecinas (en log t). Devuelve ids.
-// El umbral mínimo es el 10 % del abatimiento total, entre 3 y 15 cm: en pozos que abaten poco, un error pequeño también cuenta.
+// El umbral mínimo es el 10 % del abatimiento total, entre 3 y 50 cm: en pozos que abaten poco, un error pequeño también cuenta.
 export function sospechosas(lecturas) {
   const P = [...lecturas].sort((a, b) => a.t - b.t).filter((p, i, A) => !i || p.t > A[i - 1].t), malas = [];
-  const S = P.map(p => p.s), piso = Math.min(0.15, Math.max(0.03, 0.1 * (Math.max(...S) - Math.min(...S))));
+  const S = P.map(p => p.s), piso = Math.min(0.5, Math.max(0.03, 0.1 * (Math.max(...S) - Math.min(...S))));
   while (P.length >= 5 && malas.length < 5) {
     const res = P.slice(1, -1).map((p, k) => {
       const a = P[k], b = P[k + 2], w = Math.log(p.t / a.t) / Math.log(b.t / a.t);
@@ -96,11 +96,13 @@ export function cambioPendiente(lecturas) {
   return k > 1.5 ? { tipo: 'barrera', k } : k < 0.6 ? { tipo: 'recarga', k } : null;
 }
 
-// Minutos de lectura de la planilla de campo, contados desde el encendido o el apagado. Después de 720, cada hora.
-export const HORARIO = [2, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 90, 105, 120, 140, 160, 180, 210, 240, 270, 300, 330, 360, 420, 480, 540, 600, 660, 720];
-export function siguienteLectura(min) {
-  const fin = HORARIO.at(-1);
-  return min + 1e-9 < fin ? HORARIO.find(t => t > min + 1e-9) : fin + 60 * (Math.floor((min - fin) / 60 + 1e-9) + 1);
+// Minutos de lectura de la planilla de campo. b: desde el encendido. r: desde el apagado.
+export const HORARIO = [2, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 90, 105, 120, 140, 160, 180, 210, 240, 270, 300, 330, 360, 420, 480, 540, 600, 660, 720, 780, 900, 1080, 1260, 1440];
+export const HORARIO_R = [5, 10, 12, 14, 16, 18, 20, 25, 30, 35, 40, 45, 50, 55, 60, 70, 80, 90, 100, 110, 120, 140, 160, 180, 200, 220, 310, 400];
+// Al acabarse la lista sigue con el último intervalo: cada 180 min en bombeo y cada 90 en recuperación
+export function siguienteLectura(min, fase = 'b') {
+  const H = fase === 'r' ? HORARIO_R : HORARIO, fin = H.at(-1), paso = fin - H.at(-2);
+  return min + 1e-9 < fin ? H.find(t => t > min + 1e-9) : fin + paso * (Math.floor((min - fin) / paso + 1e-9) + 1);
 }
 
 // Minuto desde el que el nivel ya no baja (tolerancia en m, al menos medio ciclo logarítmico)
@@ -119,13 +121,23 @@ export const tiempoAlmacenamiento = (radio, T) => 25 * radio * radio / T * 1440;
 export const corregirLibre = (s, b) => s - s * s / (2 * b);
 
 // Lectura que toca ahora: la siguiente a la última hecha o, si se saltaron varias, la más reciente ya vencida
-export function lecturaPendiente(ultima, ahora) {
-  let p = siguienteLectura(ultima);
-  const previa = HORARIO.findLast(t => t <= ultima) ?? 0;
-  if (p - ultima < 0.2 * (p - (p > 720 ? p - 60 : previa))) p = siguienteLectura(p); // se tomó un poco antes de la hora
-  for (let n = siguienteLectura(p); n <= ahora; n = siguienteLectura(n)) p = n;
+export function lecturaPendiente(ultima, ahora, fase = 'b') {
+  const sig = m => siguienteLectura(m, fase);
+  let previa = 0, p = sig(0);
+  while (p <= ultima) { previa = p; p = sig(p); }
+  if (p - ultima < 0.2 * (p - previa)) p = sig(p); // se tomó un poco antes de la hora
+  for (let n = sig(p); n <= ahora; n = sig(n)) p = n;
   return p;
 }
+
+// Aforo con recipiente: volumen en litros y tiempos de llenado en segundos. Promedia los caudales de cada llenado, en L/s.
+export function aforo(volumen, tiempos) {
+  const Q = tiempos.filter(t => t > 0).map(t => volumen / t);
+  return volumen > 0 && Q.length ? { q: Q.reduce((a, b) => a + b, 0) / Q.length, n: Q.length, min: Math.min(...Q), max: Math.max(...Q) } : null;
+}
+
+// Radio de influencia (Cooper-Jacob), en m. t en minutos: se pasa a días porque T está en m²/día.
+export const radioInfluencia = (T, S, t) => Math.sqrt(2.2458 * T * (t / 1440) / S);
 
 // Tramo de cálculo. fijo: [izq, der], donde null significa automático y sigue a las lecturas nuevas.
 // radial: [izq, der] del tramo de flujo radial que marca la derivada; si falta, se usa una regla fija.
