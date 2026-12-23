@@ -22,6 +22,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;pad
 #nl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:end}#nl button{grid-column:1/-1}
 .l{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 48px;gap:6px;align-items:center;margin-top:6px;text-align:right}.l input{text-align:right;padding:0 6px}.l button{padding:0}.l.h{font-size:13px;color:var(--mut)}
 .no>:not(button){opacity:.45;text-decoration:line-through}.mal,.mal input{color:var(--bad);border-color:var(--bad)}
+.est{grid-column:3/-1;font-weight:500}
 #datos,#dinf{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}summary{min-height:44px;padding-top:10px;cursor:pointer;font-weight:500}details button{margin-top:8px}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

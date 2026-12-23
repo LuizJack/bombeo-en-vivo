@@ -1,4 +1,4 @@
-import { lecturaPendiente } from './calculo.js';
+import { lecturaPendiente, siguienteLectura } from './calculo.js';
 import { num, es, tb, puntos, analizar, evaluar } from './analisis.js';
 import { crearInforme } from './informe.js';
 import { ejemplo } from './ejemplo.js';
@@ -7,7 +7,7 @@ import { vacia, normalizar } from './estado.js';
 const $ = i => document.getElementById(i);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
 const CLAVE = 'bombeo1', ANTERIOR = 'bombeo1-anterior';
-const DATOS = [['nombre', 'Pozo', 1], ['lugar', 'Lugar', 1], ['n0', 'Nivel estático, m'], ['q', 'Caudal, L/s'], ['bomba', 'Profundidad de la bomba, m'], ['tb', 'Duración del bombeo, min'], ['d', 'Diámetro del pozo, m'], ['b', 'Espesor saturado, m (opcional)'], ['r', 'Distancia al pozo de observación, m (vacío si mides en el pozo bombeado)', 0, 1]];
+const DATOS = [['nombre', 'Pozo', 1], ['lugar', 'Lugar', 1], ['n0', 'Nivel estático (minuto 0), m'], ['q', 'Caudal, L/s'], ['bomba', 'Profundidad de la bomba, m'], ['tb', 'Duración del bombeo, min'], ['d', 'Diámetro del pozo, m'], ['b', 'Espesor saturado, m (opcional)'], ['r', 'Distancia al pozo de observación, m (vacío si mides en el pozo bombeado)', 0, 1]];
 
 let E, atras = [], dl = null, audio = null, ultimoAviso = null, candado = null;
 
@@ -15,6 +15,7 @@ let E, atras = [], dl = null, audio = null, ultimoAviso = null, candado = null;
 const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(E)); } catch {} };
 const marca = () => { atras.push(JSON.stringify(E)); if (atras.length > 60) atras.shift(); $('undo').disabled = false; };
 const enCurso = () => E.t0 && !E.listo;
+const hayN0 = () => isFinite(num(E.p.n0));
 const leer = k => { try { return normalizar(JSON.parse(localStorage.getItem(k))); } catch { return null; } };
 // Cambia de prueba sin perder la que estaba: queda en "Recuperar anterior", incluso después de recargar
 function reemplazar(nueva) {
@@ -67,7 +68,9 @@ function lista() {
   const I = E.L.map((l, i) => [l, i]).filter(([l]) => l.f === E.fase).sort((a, b) => (num(b[0].t) || 0) - (num(a[0].t) || 0));
   $('tl').textContent = E.fase === 'b' ? 'Lecturas de bombeo' : 'Lecturas de recuperación'; $('ejn').hidden = !E.ej;
   $('fb').setAttribute('aria-pressed', E.fase === 'b'); $('fr').setAttribute('aria-pressed', E.fase === 'r');
-  $('lista').innerHTML = I.length ? '<div class="l h"><span>Minuto</span><span>Nivel m</span><span>L/s</span><span>Abat. m</span><span>Usar</span></div>' + I.map(([l, i]) => `<div class="l" id="f${i}">${['t', 'n', 'q'].map(k => `<input id="c-${k}-${i}" data-k="${k}" data-i="${i}" inputmode="decimal" aria-label="${{ t: 'Minuto', n: 'Nivel', q: 'Caudal' }[k]}" value="${esc(String(l[k]).replace('.', ','))}">`).join('')}<b id="s${i}"></b><button data-u="${i}" aria-pressed="${!l.off}" aria-label="Usar lectura del minuto ${esc(l.t)}">${l.off ? 'No' : 'Sí'}</button></div>`).join('') : '';
+  // El minuto 0 es el nivel estático: es la primera medida, justo antes de encender
+  const cero = E.fase === 'b' && hayN0() ? `<div class="l"><span>0</span><input id="c-n0" inputmode="decimal" aria-label="Nivel estático, minuto 0" value="${esc(String(E.p.n0).replace('.', ','))}"><span class="est">Nivel estático</span></div>` : '';
+  $('lista').innerHTML = I.length || cero ? '<div class="l h"><span>Minuto</span><span>Nivel m</span><span>L/s</span><span>Abat. m</span><span>Usar</span></div>' + I.map(([l, i]) => `<div class="l" id="f${i}">${['t', 'n', 'q'].map(k => `<input id="c-${k}-${i}" data-k="${k}" data-i="${i}" inputmode="decimal" aria-label="${{ t: 'Minuto', n: 'Nivel', q: 'Caudal' }[k]}" value="${esc(String(l[k]).replace('.', ','))}">`).join('')}<b id="s${i}"></b><button data-u="${i}" aria-pressed="${!l.off}" aria-label="Usar lectura del minuto ${esc(l.t)}">${l.off ? 'No' : 'Sí'}</button></div>`).join('') + cero : '';
 }
 const sub = () => $('sub').textContent = [E.p.nombre, E.p.lugar].filter(Boolean).join(', ') || 'Pozo sin nombre';
 const datos = () => { $('datos').innerHTML = DATOS.map(([k, n, txt, ancho]) => `<label for="d-${k}"${ancho ? ' style="grid-column:1/-1"' : ''}>${n}<input id="d-${k}" data-d="${k}" ${txt ? '' : 'inputmode="decimal"'} value="${esc(E.p[k])}"></label>`).join(''); sub(); };
@@ -84,7 +87,11 @@ function proxima(m) { // ignora minutos futuros mal digitados para no silenciar 
   const f = E.t1 ? 'r' : 'b';
   return lecturaPendiente(Math.max(0, ...E.L.filter(l => l.f === f).map(l => num(l.t)).filter(t => t <= m + 1)), m);
 }
+// Al pasar una planilla, el minuto vacío toma el siguiente del horario
+const sugerido = () => E.fase === 'b' && !hayN0() ? 0 : siguienteLectura(Math.max(0, ...E.L.filter(l => l.f === E.fase).map(l => num(l.t)).filter(isFinite)));
+const enVivo = () => enCurso() && E.fase === (E.t1 ? 'r' : 'b');
 function reloj() {
+  $('xt').placeholder = enVivo() ? 'ahora' : String(sugerido());
   $('on').hidden = !!E.t0 || !!E.ej || E.listo; $('off').hidden = !enCurso() || !!E.t1; $('fin').hidden = !enCurso() || !E.t1;
   if (!enCurso()) { $('reloj').textContent = hms(tb(E)); $('estado').textContent = E.ej ? 'Prueba de ejemplo, terminada' : E.listo ? 'Prueba terminada' : 'Lista para empezar'; $('falta').textContent = $('faltaT').textContent = ''; $('falta').className = ''; return; }
   const m = minutos(), p = proxima(m), d = p - m;
@@ -96,25 +103,34 @@ async function despierto() { try { candado = await navigator.wakeLock?.request('
 document.addEventListener('visibilitychange', () => { if (!document.hidden && enCurso()) { despierto(); reloj(); } });
 const prepararAudio = () => { try { audio ??= new AudioContext(); audio.resume(); } catch {} };
 document.addEventListener('pointerdown', prepararAudio, { once: true });
-$('on').onclick = () => { marca(); prepararAudio(); despierto(); E.t0 = Date.now(); E.fase = 'b'; if (!E.p.fecha) { E.p.fecha = hoy(); datosInf(); } lista(); ver(); reloj(); guardar(); di('Bomba encendida. Deja la pantalla prendida para oír los avisos.'); $('xn').focus(); };
+let sinEstatico = 0;
+$('on').onclick = () => {
+  if (!hayN0() && Date.now() - sinEstatico > 15000) { sinEstatico = Date.now(); di('Falta el minuto 0. Mide el nivel estático antes de encender y guárdalo aquí. Si la bomba ya está encendida, toca otra vez «Encendí la bomba».'); $('msg').scrollIntoView({ block: 'center' }); return $('xn').focus({ preventScroll: true }); }
+  marca(); prepararAudio(); despierto(); E.t0 = Date.now(); E.fase = 'b'; if (!E.p.fecha) { E.p.fecha = hoy(); datosInf(); } lista(); ver(); reloj(); guardar(); di('Bomba encendida. Deja la pantalla prendida para oír los avisos.'); $('xn').focus(); };
 $('off').onclick = () => { marca(); E.t1 = Date.now(); E.p.tb = ((E.t1 - E.t0) / 60000).toFixed(1); E.fase = 'r'; todo(); di('Bomba apagada. Sigue con las lecturas de recuperación.'); };
 $('fin').onclick = () => { marca(); E.listo = true; candado?.release?.(); reloj(); guardar(); di('Prueba terminada. Descarga una copia.'); };
 
 // ---------- eventos ----------
 $('nl').onsubmit = e => {
-  e.preventDefault(); const n = num($('xn').value), vivo = enCurso() && E.fase === (E.t1 ? 'r' : 'b'); let t = num($('xt').value);
-  if (!isFinite(t) && vivo) t = +minutos().toFixed(2);
+  e.preventDefault(); const n = num($('xn').value), vivo = enVivo(); let t = num($('xt').value);
+  if (!isFinite(t)) t = vivo ? +minutos().toFixed(2) : sugerido();
+  if (t === 0 && E.fase === 'b') {
+    if (!isFinite(n)) return di('Escribe el nivel estático: la profundidad del agua antes de encender la bomba.');
+    marca(); E.p.n0 = String(n).replace('.', ','); E.ej = false; $('xt').value = $('xn').value = $('xq').value = ''; todo(); $('xn').focus();
+    return di(`Minuto 0 guardado: nivel estático ${es(n, 2)} m.` + (E.t0 || E.L.length ? '' : ' Ya puedes encender la bomba.'));
+  }
   if (vivo && t > minutos() + 1) return di(`El minuto ${es(t)} todavía no ha pasado. Revisa el número o déjalo vacío para usar la hora actual.`);
   if (!(t > 0)) return di('Escribe el minuto de la lectura.'); if (!isFinite(n)) return di('Escribe el nivel del agua en metros.');
   marca(); E.L.push({ f: E.fase, t, n, q: num($('xq').value) > 0 ? num($('xq').value) : '', off: false }); E.ej = false;
   $('xt').value = $('xn').value = $('xq').value = ''; lista(); ver(); reloj(); guardar(); di(`Guardada: minuto ${es(t)}, nivel ${es(n, 2)} m.`); $('xn').focus();
 };
 for (const [b, f] of [['fb', 'b'], ['fr', 'r']]) $(b).onclick = () => { E.fase = f; lista(); ver(); guardar(); };
-$('lista').addEventListener('focusin', e => { if (e.target.dataset.k) marca(); });
+$('lista').addEventListener('focusin', e => { if (e.target.dataset.k || e.target.id === 'c-n0') marca(); });
+$('lista').addEventListener('input', e => { if (e.target.id !== 'c-n0') return; E.p.n0 = e.target.value.trim(); E.ej = false; $('ejn').hidden = true; $('d-n0').value = E.p.n0; ver(); reloj(); guardar(); });
 $('lista').addEventListener('input', e => { const { k, i } = e.target.dataset; if (!k) return; E.L[i][k] = e.target.value.trim(); E.ej = false; $('ejn').hidden = true; ver(); reloj(); guardar(); });
 $('lista').addEventListener('click', e => { const i = e.target.dataset.u; if (i == null) return; marca(); const l = E.L[i]; l.off = !l.off; e.target.textContent = l.off ? 'No' : 'Sí'; e.target.setAttribute('aria-pressed', !l.off); ver(); guardar(); });
 for (const c of ['datos', 'dinf']) $(c).addEventListener('focusin', e => { if (e.target.dataset.d) marca(); });
-for (const c of ['datos', 'dinf']) $(c).addEventListener('input', e => { if (!e.target.dataset.d) return; E.p[e.target.dataset.d] = e.target.value; sub(); ver(); reloj(); guardar(); });
+for (const c of ['datos', 'dinf']) $(c).addEventListener('input', e => { if (!e.target.dataset.d) return; E.p[e.target.dataset.d] = e.target.value; if (e.target.id === 'd-n0') lista(); sub(); ver(); reloj(); guardar(); });
 $('undo').onclick = () => {
   const actual = JSON.stringify(E); while (atras.length && atras.at(-1) === actual) atras.pop();
   if (atras.length) {
@@ -124,13 +140,14 @@ $('undo').onclick = () => {
   }
   $('undo').disabled = !atras.length;
 };
-$('nueva').onclick = () => { if (reemplazar(vacia())) di('Prueba nueva. Escribe el nivel estático y el caudal antes de encender. La anterior queda en «Recuperar anterior».'); };
+$('nueva').onclick = () => { if (reemplazar(vacia())) di('Prueba nueva. Empieza por el minuto 0: mide el nivel estático antes de encender. La anterior queda en «Recuperar anterior».'); };
 $('ej').onclick = () => reemplazar(ejemplo());
 $('ant').onclick = () => { const q = leer(ANTERIOR); if (q && !enCurso()) { try { localStorage.removeItem(ANTERIOR); } catch {} } if (q && reemplazar(q)) di('Recuperé la prueba anterior.'); };
 $('pbt').onclick = () => {
-  const F = $('pst').value.split('\n').map(l => l.trim().split(l.includes('\t') ? /\t/ : /[;\s]+/).map(num)).filter(c => c[0] > 0 && isFinite(c[1]));
+  const F = $('pst').value.split('\n').map(l => l.trim().split(l.includes('\t') ? /\t/ : /[;\s]+/).map(num)).filter(c => c[0] >= 0 && isFinite(c[1]));
   if (!F.length) return di('No encontré lecturas. Pega al menos dos columnas: minuto y nivel.');
-  marca(); E.L = E.L.filter(l => l.f !== E.fase).concat(F.map(c => ({ f: E.fase, t: c[0], n: c[1], q: c[2] > 0 ? c[2] : '', off: false }))); E.ej = false; delete E.win[E.fase]; $('pst').value = ''; todo(); di(`Cargué ${F.length} lecturas.`);
+  marca(); const cero = E.fase === 'b' && F.find(c => c[0] === 0); if (cero) E.p.n0 = String(cero[1]).replace('.', ',');
+  E.L = E.L.filter(l => l.f !== E.fase).concat(F.filter(c => c[0] > 0).map(c => ({ f: E.fase, t: c[0], n: c[1], q: c[2] > 0 ? c[2] : '', off: false }))); E.ej = false; delete E.win[E.fase]; $('pst').value = ''; todo(); di(`Cargué ${F.length} lecturas.`);
 };
 let arr = null; const fig = $('fig');
 $('hs').addEventListener('pointerdown', e => { const g = e.target.closest('g[data-i]'); if (!g) return; e.preventDefault(); marca(); arr = { i: +g.dataset.i, w: [...analizar(E).w], fijo: [...(E.win[E.fase] ?? [null, null])] }; fig.setPointerCapture(e.pointerId); });
@@ -154,7 +171,7 @@ $('pdf').onclick = async () => {
   let doc; try { doc = crearInforme(await jsPDF(), E); } catch (x) { console.error(x); return $('gmsg').textContent = 'No se pudo crear el informe. Revisa la conexión e intenta de nuevo.'; }
   await bajar(' - informe.pdf', doc.output('blob'), 'application/pdf');
 };
-$('csv').onclick = () => bajar('.csv', '\ufefffase;minuto;nivel_m;caudal_ls;abatimiento_m;usada\n' + E.L.map(l => [l.f === 'b' ? 'bombeo' : 'recuperacion', l.t, l.n, l.q, es(num(l.n) - num(E.p.n0), 2), l.off ? 'no' : 'si'].map(v => String(v).replace('.', ',')).join(';')).join('\n'), 'text/csv');
+$('csv').onclick = () => bajar('.csv', '\ufefffase;minuto;nivel_m;caudal_ls;abatimiento_m;usada\n' + (hayN0() ? `estatico;0;${es(num(E.p.n0), 2)};;0,00;si\n` : '') + E.L.map(l => [l.f === 'b' ? 'bombeo' : 'recuperacion', l.t, l.n, l.q, es(num(l.n) - num(E.p.n0), 2), l.off ? 'no' : 'si'].map(v => String(v).replace('.', ',')).join(';')).join('\n'), 'text/csv');
 $('json').onclick = () => bajar('.json', JSON.stringify(E, null, 1), 'application/json');
 $('abrir').onchange = async e => { try { const q = normalizar(JSON.parse(await e.target.files[0].text())); if (!q) throw 0; $('gmsg').textContent = reemplazar(q) ? 'Copia abierta.' : 'Termina la prueba en curso antes de abrir una copia.'; } catch { $('gmsg').textContent = 'Ese archivo no es una copia de Bombeo en vivo.'; } e.target.value = ''; };
 

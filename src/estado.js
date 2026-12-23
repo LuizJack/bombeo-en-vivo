@@ -9,6 +9,9 @@ export function normalizar(q) {
   const E = vacia();
   for (const k of ['nombre', 'lugar', 'n0', 'q', 'bomba', 'tb', 'd', 'b', 'r', 'cliente', 'fecha', 'coord', 'prof', 'equipo', 'resp', 'obs']) if (texto(q.p[k]) !== '') E.p[k] = String(q.p[k]);
   E.L = q.L.filter(l => l && typeof l === 'object' && ['b', 'r'].includes(l.f)).map(l => ({ f: l.f, t: texto(l.t), n: texto(l.n), q: texto(l.q), off: !!l.off }));
+  // El minuto 0 de una copia es el nivel estático
+  const cero = E.L.find(l => l.f === 'b' && l.t !== '' && Number(String(l.t).replace(',', '.')) === 0);
+  if (cero) { E.p.n0 ??= String(cero.n); E.L = E.L.filter(l => l !== cero); }
   if (q.fase === 'r') E.fase = 'r';
   for (const f of ['b', 'r']) if (Array.isArray(q.win?.[f])) E.win[f] = [positivo(q.win[f][0]), positivo(q.win[f][1])];
   E.t0 = positivo(q.t0); E.t1 = E.t0 ? positivo(q.t1) : null; E.listo = !!q.listo;
