@@ -28,7 +28,7 @@ jobs:
       - name: Preparar solo los archivos de la app
         run: |
           mkdir _site
-          cp -r index.html manifest.json icono.svg sw.js src vendor _site/
+          cp -r index.html manifest.json icono.svg iconos sw.js src vendor _site/
           sed -i "s/bombeo-local/bombeo-${GITHUB_SHA::8}/" _site/sw.js
           grep -q "bombeo-${GITHUB_SHA::8}" _site/sw.js
       - uses: actions/configure-pages@v6

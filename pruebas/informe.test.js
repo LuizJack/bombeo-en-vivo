@@ -28,3 +28,15 @@ test('Todo lo que se guarda sin señal existe', () => {
   const L = /ARCHIVOS = \[(.*?)\]/s.exec(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'))[1].match(/'([^']+)'/g).map(x => x.slice(1, -1));
   for (const f of L) assert.ok(existsSync(new URL('../' + f, import.meta.url)), f);
 });
+
+test('El informe incluye la prueba escalonada y el modelo del aljibe', () => {
+  const E = ejemplo(); E.p.d = '1.5'; E.p.esc = '4 13,2\n8 14,4\n12 16,0\n16 18,1';
+  const t = texto(crearInforme(jsPDF, E));
+  for (const x of ['Prueba escalonada', 'Eficiencia', 'Papadopulos-Cooper', 'Rango de T']) assert.ok(t.includes(x), x);
+  assert.doesNotMatch(t, /NaN|undefined|Infinity/);
+});
+test('El manifiesto y la página apuntan a íconos que existen', () => {
+  const m = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
+  for (const i of m.icons) assert.ok(existsSync(new URL('../' + i.src, import.meta.url)), i.src);
+  assert.ok(existsSync(new URL('../iconos/icono-180.png', import.meta.url)));
+});
