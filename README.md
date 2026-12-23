@@ -17,11 +17,18 @@ No necesita compilación. Con HTTPS se instala en el celular y funciona sin señ
 - `src/app.js`: pantalla, cronómetro, gráfica y archivos.
 - `src/estado.js`: estado de la prueba y limpieza de copias dañadas.
 - `src/ejemplo.js`: prueba inventada (T = 180 m²/día).
-- `sw.js`: uso sin conexión. Sube `VERSION` al cambiar archivos.
+- `src/analisis.js`: une lecturas y fórmulas, y redacta resultados y avisos.
+- `src/informe.js`: informe en PDF.
+- `vendor/`: jsPDF 4.2.1 (licencia MIT), incluido para que funcione sin señal.
+- `sw.js`: uso sin conexión.
+
+## Publicar
+
+`.github/workflows/publicar.yml` corre las pruebas en cada pull request y en la rama principal. Con el repositorio público, también publica la app en GitHub Pages. Antes hay que elegir **Settings > Pages > Source: GitHub Actions**.
 
 ## Límites
 
 - Supone acuífero confinado, homogéneo y extenso, con caudal constante.
 - En pozos anchos (aljibes) avisa del almacenamiento, pero no lo modela.
 - Comparada con una sola prueba real; faltan más.
-- Pendiente: prueba escalonada, informe PDF, sensor por Bluetooth y sincronización.
+- Pendiente: pozos de observación simultáneos, prueba escalonada, sensor por Bluetooth y sincronización.

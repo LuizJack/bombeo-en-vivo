@@ -32,7 +32,8 @@
   <details><summary>Pegar lecturas desde Excel</summary><p class="s">Una por línea: minuto, nivel y, si lo tienes, caudal. Reemplaza las de esta fase.</p><textarea id="pst" aria-label="Lecturas para pegar" placeholder="1  14,35  8,0"></textarea><button id="pbt">Cargar lecturas</button></details>
 </section>
 <section><h2>Datos de la prueba</h2><div id="datos"></div>
-  <h2 class="sep">Guardar</h2><div class="fila"><button id="csv">Descargar CSV</button><button id="json">Descargar copia</button><label class="bt" for="abrir">Abrir copia<input id="abrir" type="file" accept=".json,application/json"></label></div>
+  <details><summary>Datos para el informe</summary><div id="dinf"></div></details>
+  <h2 class="sep">Guardar</h2><div class="fila"><button id="pdf" class="p">Informe PDF</button><button id="csv">Descargar CSV</button><button id="json">Descargar copia</button><label class="bt" for="abrir">Abrir copia<input id="abrir" type="file" accept=".json,application/json"></label></div>
   <p class="s" id="gmsg" role="status">Todo se guarda solo en este navegador. Descarga una copia al terminar.</p>
   <p class="s">Resultados preliminares: Cooper-Jacob y Theis suponen un acuífero confinado, homogéneo y extenso. El caudal de explotación debe definirlo un profesional.</p>
 </section>
