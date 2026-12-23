@@ -15,7 +15,7 @@ No necesita compilación. Con HTTPS se instala en el celular y funciona sin señ
 
 ## Horario de lecturas
 
-El minuto 0 es el nivel estático, medido justo antes de encender. Después: 2, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 90, 105, 120, 140, 160, 180, 210, 240, 270, 300, 330, 360 y luego cada hora. Se cambia en `HORARIO`, en `src/calculo.js`.
+El minuto 0 es el nivel estático, medido justo antes de encender. Bombeo y recuperación tienen horarios distintos, tomados de la planilla de campo. Se cambian en `HORARIO` y `HORARIO_R`, en `src/calculo.js`.
 
 ## Archivos
 
@@ -40,4 +40,4 @@ El minuto 0 es el nivel estático, medido justo antes de encender. Después: 2, 
 - En pozos anchos (aljibes) avisa del almacenamiento y dibuja la curva de Papadopulos-Cooper para comparar; la transmisividad sigue saliendo del tramo recto.
 - La prueba escalonada usa el abatimiento al final de cada escalón, con escalones de igual duración.
 - Comparada con una sola prueba real; faltan más.
-- Pendiente: sensor por Bluetooth e importación de sensores, pozos de observación simultáneos y sincronización. La lista completa está en la documentación.
+- Pendiente: sensor por Bluetooth e importación de sensores, y sincronización. La lista completa está en la documentación.

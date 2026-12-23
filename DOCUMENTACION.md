@@ -22,7 +22,7 @@ Este documento explica cómo se usa, qué calcula cada parte y dónde está en e
 2. **Minuto 0.** Mide el nivel estático antes de encender y guárdalo.
 3. **Encendí la bomba.** Empieza el cronómetro. La app pita y vibra cuando toca cada lectura del horario.
 4. **Lecturas.** Escribe el nivel y, cuando lo midas, el caudal. Si dejas el minuto vacío, toma la hora actual.
-5. **Apagué la bomba.** Empieza la recuperación, con el mismo horario contado desde el apagado.
+5. **Apagué la bomba.** Empieza la recuperación, con su propio horario contado desde el apagado. El minuto 0 es el nivel al apagar.
 6. **Terminar prueba.** Descarga o comparte el informe y guarda una copia.
 
 Mientras tanto, la gráfica y los resultados se actualizan con cada lectura.
@@ -152,7 +152,7 @@ Funciones: `escalonada`; `analizarEscalonada` en `src/analisis.js`.
 
 ### 2.8 Lecturas raras
 
-Una lectura es sospechosa si se sale de la línea entre sus dos vecinas (en log t) más que el umbral. El umbral es el mayor entre 6 veces el desvío mediano de las lecturas de la prueba y un piso. El piso es el 10 % del abatimiento total, entre 3 y 15 cm; así, en un pozo que abate poco también se detecta un error pequeño.
+Una lectura es sospechosa si se sale de la línea entre sus dos vecinas (en log t) más que el umbral. El umbral es el mayor entre 6 veces el desvío mediano de las lecturas de la prueba y un piso. El piso es el 10 % del abatimiento total, entre 3 y 50 cm; así se detecta un error pequeño en un pozo que abate poco, sin marcar lecturas válidas en uno que abate mucho.
 
 Las lecturas sospechosas se marcan en rojo y no entran al cálculo. Función: `sospechosas`.
 
@@ -160,11 +160,18 @@ Las lecturas sospechosas se marcan en rojo y no entran al cálculo. Función: `s
 
 | Cálculo | Detalle |
 |---|---|
+| T con todas las lecturas | Línea de tendencia de todas las lecturas usadas, como en la planilla de Excel. Sirve para comparar: si la curva se aplana al final, da una T mayor que la del tramo radial. |
+| Radio de influencia | √(2,2458·T·t/S), con t en días. Solo con pozo de observación. |
+| Aforo | Promedio de volumen / tiempo de cada llenado. |
 | Capacidad específica | Q / s a la última lectura. |
 | Conductividad hidráulica | T / b, si se escribe el espesor saturado. |
 | Acuífero libre | Corrección de Jacob, s − s²/2b, cuando el abatimiento pasa del 10 % del espesor. |
 | Estabilización | El nivel deja de bajar (1 cm de tolerancia, medio ciclo logarítmico). El tramo de cálculo termina ahí. |
 | Nivel y bomba | Avisa a menos de 2 m de la bomba y proyecta cuándo llegaría. |
+
+### 2.10 Pozos de observación
+
+Cada prueba tiene el pozo bombeado y hasta 10 de observación. Cada uno guarda su distancia, su nivel estático, sus lecturas y su tramo de cálculo; el caudal y la duración son los del bombeado. `vistaPozo`, en `src/analisis.js`, presenta un pozo como si fuera la prueba completa, así que se analiza con las mismas funciones. Si el nivel baja menos de 2 cm en toda la prueba, avisa que el bombeo no llegó a ese pozo.
 
 ## 3. Avisos y qué significan
 
@@ -204,8 +211,10 @@ Al encender la bomba, la app pide al navegador almacenamiento persistente (`navi
   id: 'm4x…',            // identifica la prueba en el historial
   p: { nombre, lugar, n0, q, bomba, tb, d, b, r,          // datos de la prueba (texto)
        cliente, fecha, coord, prof, equipo, resp, obs,    // datos del informe
+       afv, aft,                                          // aforo: litros y tiempos de llenado
        esc },                                             // escalones: «caudal nivel» por línea
   L: [{ f: 'b' | 'r', t, n, q, off }],  // lecturas: fase, minuto, nivel, caudal, excluida
+  pozos: [{ nombre, r, n0, L, win }],   // pozos de observación
   fase: 'b' | 'r',       // fase que se está viendo
   win: { b: [izq, der], r: [izq, der] },  // barras fijas; null = automática
   t0, t1,                // hora de encendido y de apagado (ms)
@@ -274,7 +283,7 @@ La pantalla no tiene pruebas automáticas. Esta versión se revisó a mano en Ch
 **Pendiente**
 
 - Hardware: sensor de nivel por Bluetooth e importación de archivos de sensores. Se dejó para después. Web Bluetooth solo funciona en navegadores basados en Chromium, no en Safari de iPhone.
-- Varios pozos de observación a la vez.
+- Análisis distancia-abatimiento con varios pozos de observación.
 - Prueba escalonada con incrementos por escalón (método completo).
 - Caudal variable por superposición.
 - Tramo automático y diagnóstico por derivada en la recuperación.
