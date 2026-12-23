@@ -1,12 +1,11 @@
-import { cooperJacob, recuperacion, sospechosas, cambioPendiente, lecturaPendiente, tramo, nivelBomba, estabilizacion, tiempoAlmacenamiento, corregirLibre } from './calculo.js';
+import { lecturaPendiente } from './calculo.js';
+import { num, es, tb, puntos, analizar, evaluar } from './analisis.js';
+import { crearInforme } from './informe.js';
 import { ejemplo } from './ejemplo.js';
 import { vacia, normalizar } from './estado.js';
 
 const $ = i => document.getElementById(i);
-const num = v => parseFloat(String(v ?? '').replace(',', '.'));
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
-const es = (v, d) => !isFinite(v) ? '' : (d != null ? v.toFixed(d) : v >= 1000 ? String(Math.round(v)) : String(+v.toPrecision(3))).replace('.', ',');
-const dur = m => m < 120 ? `${es(m)} min` : `${es(m / 60)} h`;
 const CLAVE = 'bombeo1', ANTERIOR = 'bombeo1-anterior';
 const DATOS = [['nombre', 'Pozo', 1], ['lugar', 'Lugar', 1], ['n0', 'Nivel estático, m'], ['q', 'Caudal, L/s'], ['bomba', 'Profundidad de la bomba, m'], ['tb', 'Duración del bombeo, min'], ['d', 'Diámetro del pozo, m'], ['b', 'Espesor saturado, m (opcional)'], ['r', 'Distancia al pozo de observación, m (vacío si mides en el pozo bombeado)', 0, 1]];
 
@@ -24,24 +23,6 @@ function reemplazar(nueva) {
   marca(); E = nueva; todo(); return true;
 }
 const minutos = () => E.t1 ? (Date.now() - E.t1) / 60000 : (Date.now() - E.t0) / 60000;
-const tb = () => { const v = num(E.p.tb); return v > 0 ? v : Math.max(0, ...E.L.filter(l => l.f === 'b').map(l => num(l.t)).filter(isFinite)); };
-const caudal = () => {
-  const Q = E.L.filter(l => l.f === 'b' && !l.off && num(l.q) > 0).map(l => num(l.q));
-  return num(E.p.q) > 0 ? num(E.p.q) : Q.length ? Q.reduce((a, b) => a + b, 0) / Q.length : NaN;
-};
-// x: tiempo (bombeo) o t/t' (recuperación); s: abatimiento
-const puntos = (f = E.fase) => E.L.map((l, id) => ({ id, f: l.f, t: num(l.t), s: num(l.n) - num(E.p.n0), off: l.off }))
-  .filter(p => p.f === f && p.t > 0 && isFinite(p.s)).map(p => ({ ...p, x: f === 'b' ? p.t : (tb() + p.t) / p.t })).sort((a, b) => a.t - b.t);
-
-function analizar() {
-  const P = puntos(), U = P.filter(p => !p.off), malas = sospechosas(U), idm = new Set(malas.map(m => m.id)), B = U.filter(p => !idm.has(p.id));
-  const est = E.fase === 'b' ? estabilizacion(B) : null, w = tramo(B.map(p => p.x), E.fase, E.win[E.fase], est);
-  const V = w ? B.filter(p => p.x >= w[0] * .999 && p.x <= w[1] * 1.001) : [], q = caudal();
-  const r = E.fase === 'b' ? cooperJacob(V, { q, r: num(E.p.r) }) : recuperacion(V, { q, tb: tb() });
-  const b = num(E.p.b), libre = r && E.fase === 'b' && b > 0 ? cooperJacob(V.map(p => ({ ...p, s: corregirLibre(p.s, b) })), { q }) : null;
-  return { P, U, B, V, w, malas, idm, r, q, est, b, libre };
-}
-
 // ---------- gráfica ----------
 let G;
 function dibujar(A) {
@@ -73,46 +54,13 @@ function dibujar(A) {
 
 // ---------- resultados y avisos ----------
 function resultados(A) {
-  const { r, q, B } = A, c = [], obs = num(E.p.r) > 0, ult = B.at(-1);
-  if (r) {
-    c.push([es(r.T) + ' m²/día', 'Transmisividad'], [es(r.ds, 2) + ' m', 'Cambio por ciclo logarítmico'], [es(r.r2, 3), `Ajuste R², ${r.n} lecturas`]);
-    if (E.fase === 'b' && !obs && ult?.s > 0) c.push([es(q / ult.s) + ' L/s/m', `Capacidad específica a ${dur(ult.t)}`]);
-    if (A.b > 0) c.push([es(r.T / A.b) + ' m/día', 'Conductividad hidráulica']);
-    if (r.S) c.push([r.S.toExponential(1).replace('.', ','), 'Almacenamiento']);
-  }
-  $('cifras').innerHTML = c.map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
-  const m = [], i = [];
-  if (!isFinite(num(E.p.n0))) i.push('Escribe el nivel estático en los datos de la prueba para calcular el abatimiento.');
-  if (!(q > 0)) i.push('Escribe el caudal para calcular la transmisividad.');
-  for (const x of A.malas) m.push(`Minuto ${es(x.t)}: el nivel está ${es(Math.abs(x.d), 2)} m ${x.d > 0 ? 'más profundo' : 'más arriba'} que sus vecinos. Repite la medida o corrígela. No la usé en el cálculo.`);
-  if (E.fase === 'b') {
-    const Q = E.L.map(l => ({ t: num(l.t), q: num(l.q), l })).filter(x => x.l.f === 'b' && !x.l.off && x.q > 0), var_ = Q.filter(x => Math.abs(x.q / q - 1) > .05);
-    if (var_.length) m.push(`El caudal se apartó más de 5 % en ${var_.length === 1 ? 'el minuto' : 'los minutos'} ${var_.slice(0, 4).map(x => es(x.t)).join(', ')}. Ajusta la válvula: el cálculo supone caudal constante.`);
-    if (A.est) i.push(`El nivel se estabilizó desde el minuto ${es(A.est)}. Suele indicar recarga o goteo, y ${A.w[1] > A.est * 1.001 ? 'conviene no incluir ese tramo' : 'por eso el cálculo usa solo el tramo anterior'}.`);
-    const rad = num(E.p.d) / 2, tc = r && rad > 0 && !obs ? tiempoAlmacenamiento(rad, r.T) : 0;
-    if (tc > 5 && A.w[0] < tc) m.push(`En un pozo de ${es(rad * 2)} m de diámetro, el agua guardada en el pozo influye hasta cerca de ${dur(Math.round(tc))}. El tramo elegido empieza antes, así que toma esta transmisividad solo como orientativa. La recuperación ayuda a verificarla.`);
-    const sm = Math.max(0, ...B.map(p => p.s));
-    if (A.libre && sm > A.b * .1) i.push(`El abatimiento es ${es(100 * sm / A.b)} % del espesor saturado. Si el acuífero es libre, con la corrección de Jacob la transmisividad sería ${es(A.libre.T)} m²/día.`);
-    const k = A.est ? null : cambioPendiente(A.V);
-    if (k) i.push(k.tipo === 'barrera' ? `La pendiente aumentó ${es(k.k)} veces. Puede ser una barrera, un acuífero limitado o un cambio de caudal.` : 'La curva se está aplanando. Puede ser recarga, goteo desde otra capa o una baja de caudal.');
-    if (r?.u > .05) i.push('El tramo elegido es muy temprano para Cooper-Jacob (u mayor que 0,05). Mueve la barra izquierda hacia la derecha.');
-    const zb = num(E.p.bomba), n0 = num(E.p.n0);
-    if (!obs && ult && nivelBomba(n0 + ult.s, zb)) m.unshift(n0 + ult.s >= zb ? 'El nivel ya está a la altura de la bomba. Apágala: puede estar trabajando en seco.' : `El nivel está a ${es(zb - n0 - ult.s, 1)} m de la bomba. Riesgo de que trabaje en seco.`);
-    else if (!obs && r && !A.est && zb > n0) {
-      const s24 = r.a + r.b * Math.log10(1440), tl = 10 ** ((zb - n0 - 2 - r.a) / r.b);
-      if (tl < 4320) m.push(`A este ritmo, el nivel llega a 2 m de la bomba hacia ${dur(tl)} de bombeo.`);
-      else if (ult.t < 1440) i.push(`A este ritmo, a las 24 h el nivel estaría en ${es(n0 + s24, 2)} m, a ${es(zb - n0 - s24, 1)} m de la bomba.`);
-    }
-    if (!obs && r) i.push('Mides en el pozo bombeado: el almacenamiento no se puede calcular de forma confiable.');
-  } else {
-    if (!(tb() > 0)) i.push('Escribe la duración del bombeo para analizar la recuperación.');
-    const sm = Math.max(0, ...puntos('b').filter(p => !p.off).slice(-3).map(p => p.s)); if (ult && sm > 0) i.push(`Se ha recuperado ${es(100 * (1 - ult.s / sm))} % del abatimiento.`);
-  }
-  $('avisos').innerHTML = m.map(t => `<p class="m">${t}</p>`).join('') + i.map(t => `<p>${t}</p>`).join('');
+  const { cifras, alertas, notas } = evaluar(E, A);
+  $('cifras').innerHTML = cifras.map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
+  $('avisos').innerHTML = alertas.map(t => `<p class="m">${t}</p>`).join('') + notas.map(t => `<p>${t}</p>`).join('');
 }
 
 function ver() {
-  const A = analizar(); dibujar(A); resultados(A);
+  const A = analizar(E); dibujar(A); resultados(A);
   E.L.forEach((l, i) => { const f = $('f' + i); if (!f) return; f.classList.toggle('mal', A.idm.has(i)); f.classList.toggle('no', !!l.off); $('s' + i).textContent = es(num(l.n) - num(E.p.n0), 2); });
 }
 function lista() {
@@ -123,7 +71,10 @@ function lista() {
 }
 const sub = () => $('sub').textContent = [E.p.nombre, E.p.lugar].filter(Boolean).join(', ') || 'Pozo sin nombre';
 const datos = () => { $('datos').innerHTML = DATOS.map(([k, n, txt, ancho]) => `<label for="d-${k}"${ancho ? ' style="grid-column:1/-1"' : ''}>${n}<input id="d-${k}" data-d="${k}" ${txt ? '' : 'inputmode="decimal"'} value="${esc(E.p[k])}"></label>`).join(''); sub(); };
-const todo = () => { lista(); datos(); ver(); reloj(); guardar(); $('ant').hidden = !leer(ANTERIOR); };
+const INF = [['cliente', 'Cliente'], ['fecha', 'Fecha de la prueba', 'date'], ['coord', 'Coordenadas'], ['prof', 'Profundidad del pozo, m'], ['equipo', 'Bomba utilizada'], ['resp', 'Responsable']];
+const datosInf = () => { $('dinf').innerHTML = INF.map(([k, n, t]) => `<label for="d-${k}">${n}<input id="d-${k}" data-d="${k}" type="${t || 'text'}" value="${esc(E.p[k])}"></label>`).join('') + `<label for="d-obs" style="grid-column:1/-1">Observaciones<textarea id="d-obs" data-d="obs">${esc(E.p.obs)}</textarea></label>`; };
+const todo = () => { lista(); datos(); datosInf(); ver(); reloj(); guardar(); $('ant').hidden = !leer(ANTERIOR); };
+const hoy = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
 const di = t => $('msg').textContent = t;
 
 // ---------- cronómetro ----------
@@ -135,7 +86,7 @@ function proxima(m) { // ignora minutos futuros mal digitados para no silenciar 
 }
 function reloj() {
   $('on').hidden = !!E.t0 || !!E.ej || E.listo; $('off').hidden = !enCurso() || !!E.t1; $('fin').hidden = !enCurso() || !E.t1;
-  if (!enCurso()) { $('reloj').textContent = hms(tb()); $('estado').textContent = E.ej ? 'Prueba de ejemplo, terminada' : E.listo ? 'Prueba terminada' : 'Lista para empezar'; $('falta').textContent = $('faltaT').textContent = ''; $('falta').className = ''; return; }
+  if (!enCurso()) { $('reloj').textContent = hms(tb(E)); $('estado').textContent = E.ej ? 'Prueba de ejemplo, terminada' : E.listo ? 'Prueba terminada' : 'Lista para empezar'; $('falta').textContent = $('faltaT').textContent = ''; $('falta').className = ''; return; }
   const m = minutos(), p = proxima(m), d = p - m;
   $('reloj').textContent = hms(m); $('estado').textContent = E.t1 ? 'desde el apagado' : 'bombeando';
   $('falta').textContent = d > 0 ? hms(d) : 'Mide ya'; $('falta').className = d > 0 ? '' : 'ya'; $('faltaT').textContent = `lectura del minuto ${es(p)}`;
@@ -145,7 +96,7 @@ async function despierto() { try { candado = await navigator.wakeLock?.request('
 document.addEventListener('visibilitychange', () => { if (!document.hidden && enCurso()) { despierto(); reloj(); } });
 const prepararAudio = () => { try { audio ??= new AudioContext(); audio.resume(); } catch {} };
 document.addEventListener('pointerdown', prepararAudio, { once: true });
-$('on').onclick = () => { marca(); prepararAudio(); despierto(); E.t0 = Date.now(); E.fase = 'b'; lista(); ver(); reloj(); guardar(); di('Bomba encendida. Deja la pantalla prendida para oír los avisos.'); $('xn').focus(); };
+$('on').onclick = () => { marca(); prepararAudio(); despierto(); E.t0 = Date.now(); E.fase = 'b'; if (!E.p.fecha) { E.p.fecha = hoy(); datosInf(); } lista(); ver(); reloj(); guardar(); di('Bomba encendida. Deja la pantalla prendida para oír los avisos.'); $('xn').focus(); };
 $('off').onclick = () => { marca(); E.t1 = Date.now(); E.p.tb = ((E.t1 - E.t0) / 60000).toFixed(1); E.fase = 'r'; todo(); di('Bomba apagada. Sigue con las lecturas de recuperación.'); };
 $('fin').onclick = () => { marca(); E.listo = true; candado?.release?.(); reloj(); guardar(); di('Prueba terminada. Descarga una copia.'); };
 
@@ -162,8 +113,8 @@ for (const [b, f] of [['fb', 'b'], ['fr', 'r']]) $(b).onclick = () => { E.fase =
 $('lista').addEventListener('focusin', e => { if (e.target.dataset.k) marca(); });
 $('lista').addEventListener('input', e => { const { k, i } = e.target.dataset; if (!k) return; E.L[i][k] = e.target.value.trim(); E.ej = false; $('ejn').hidden = true; ver(); reloj(); guardar(); });
 $('lista').addEventListener('click', e => { const i = e.target.dataset.u; if (i == null) return; marca(); const l = E.L[i]; l.off = !l.off; e.target.textContent = l.off ? 'No' : 'Sí'; e.target.setAttribute('aria-pressed', !l.off); ver(); guardar(); });
-$('datos').addEventListener('focusin', () => marca());
-$('datos').addEventListener('input', e => { E.p[e.target.dataset.d] = e.target.value; sub(); ver(); reloj(); guardar(); });
+for (const c of ['datos', 'dinf']) $(c).addEventListener('focusin', e => { if (e.target.dataset.d) marca(); });
+for (const c of ['datos', 'dinf']) $(c).addEventListener('input', e => { if (!e.target.dataset.d) return; E.p[e.target.dataset.d] = e.target.value; sub(); ver(); reloj(); guardar(); });
 $('undo').onclick = () => {
   const actual = JSON.stringify(E); while (atras.length && atras.at(-1) === actual) atras.pop();
   if (atras.length) {
@@ -182,24 +133,33 @@ $('pbt').onclick = () => {
   marca(); E.L = E.L.filter(l => l.f !== E.fase).concat(F.map(c => ({ f: E.fase, t: c[0], n: c[1], q: c[2] > 0 ? c[2] : '', off: false }))); E.ej = false; delete E.win[E.fase]; $('pst').value = ''; todo(); di(`Cargué ${F.length} lecturas.`);
 };
 let arr = null; const fig = $('fig');
-$('hs').addEventListener('pointerdown', e => { const g = e.target.closest('g[data-i]'); if (!g) return; e.preventDefault(); marca(); arr = { i: +g.dataset.i, w: [...analizar().w], fijo: [...(E.win[E.fase] ?? [null, null])] }; fig.setPointerCapture(e.pointerId); });
+$('hs').addEventListener('pointerdown', e => { const g = e.target.closest('g[data-i]'); if (!g) return; e.preventDefault(); marca(); arr = { i: +g.dataset.i, w: [...analizar(E).w], fijo: [...(E.win[E.fase] ?? [null, null])] }; fig.setPointerCapture(e.pointerId); });
 fig.addEventListener('pointermove', e => { if (!arr) return; const x = e.clientX - fig.getBoundingClientRect().left, v = 10 ** (G.x0 + Math.max(0, Math.min(1, (x - G.L) / (G.W - G.L - G.R))) * (G.x1 - G.x0)); const { i, w, fijo } = arr; w[i] = i ? Math.max(v, w[0] * 1.5) : Math.min(v, w[1] / 1.5);
   // Si la barra llega al extremo donde entran lecturas nuevas, vuelve a seguirlas
-  const X = puntos().filter(p => !p.off).map(p => p.x), sigue = E.fase === 'b' ? i === 1 && w[1] >= Math.max(...X) * .97 : i === 0 && w[0] <= Math.min(...X) * 1.03;
+  const X = puntos(E).filter(p => !p.off).map(p => p.x), sigue = E.fase === 'b' ? i === 1 && w[1] >= Math.max(...X) * .97 : i === 0 && w[0] <= Math.min(...X) * 1.03;
   fijo[i] = sigue ? null : w[i]; E.win[E.fase] = [...fijo]; ver(); });
 for (const t of ['pointerup', 'pointercancel']) fig.addEventListener(t, () => { if (arr) { arr = null; guardar(); } });
 
 // ---------- archivos ----------
 async function bajar(nombre, texto, tipo) {
-  const data = new Blob([texto], { type: tipo }), filename = (E.p.nombre || 'prueba').replace(/[^\p{L}\d _-]/gu, '') + nombre;
+  const data = texto instanceof Blob ? texto : new Blob([texto], { type: tipo }), filename = (E.p.nombre || 'prueba').replace(/[^\p{L}\d _-]/gu, '') + nombre;
   try { if (dl) await dl.save({ filename, data }); else { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); } $('gmsg').textContent = 'Archivo listo.'; } catch { $('gmsg').textContent = 'No se guardó el archivo.'; }
 }
+// jsPDF pesa 400 KB: se carga solo al pedir el informe
+let cargaPdf = null;
+const jsPDF = () => cargaPdf ??= new Promise((ok, mal) => { const e = document.createElement('script'); e.src = 'vendor/jspdf.umd.min.js'; e.onload = () => ok(window.jspdf.jsPDF); e.onerror = () => { cargaPdf = null; e.remove(); mal(); }; document.head.append(e); });
+$('pdf').onclick = async () => {
+  if (!puntos(E, 'b').length) return $('gmsg').textContent = 'Para el informe hacen falta el nivel estático y las lecturas de bombeo.';
+  $('gmsg').textContent = 'Preparando el informe…';
+  let doc; try { doc = crearInforme(await jsPDF(), E); } catch (x) { console.error(x); return $('gmsg').textContent = 'No se pudo crear el informe. Revisa la conexión e intenta de nuevo.'; }
+  await bajar(' - informe.pdf', doc.output('blob'), 'application/pdf');
+};
 $('csv').onclick = () => bajar('.csv', '\ufefffase;minuto;nivel_m;caudal_ls;abatimiento_m;usada\n' + E.L.map(l => [l.f === 'b' ? 'bombeo' : 'recuperacion', l.t, l.n, l.q, es(num(l.n) - num(E.p.n0), 2), l.off ? 'no' : 'si'].map(v => String(v).replace('.', ',')).join(';')).join('\n'), 'text/csv');
 $('json').onclick = () => bajar('.json', JSON.stringify(E, null, 1), 'application/json');
 $('abrir').onchange = async e => { try { const q = normalizar(JSON.parse(await e.target.files[0].text())); if (!q) throw 0; $('gmsg').textContent = reemplazar(q) ? 'Copia abierta.' : 'Termina la prueba en curso antes de abrir una copia.'; } catch { $('gmsg').textContent = 'Ese archivo no es una copia de Bombeo en vivo.'; } e.target.value = ''; };
 
 // ---------- arranque ----------
-function arrancar(d) { E = normalizar(d?.E) ?? leer(CLAVE) ?? ejemplo(); todo(); if (enCurso()) despierto(); setInterval(reloj, 500); new ResizeObserver(() => dibujar(analizar())).observe(fig); }
+function arrancar(d) { E = normalizar(d?.E) ?? leer(CLAVE) ?? ejemplo(); todo(); if (enCurso()) despierto(); setInterval(reloj, 500); new ResizeObserver(() => dibujar(analizar(E))).observe(fig); }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ E })); hot?.ready ? hot.ready(arrancar) : arrancar(hot?.data);
 window.claude?.use?.('downloads').then(x => dl = x).catch(() => {});
 // En localhost no se guarda la app, para que al recargar se vean los cambios del código

@@ -9,7 +9,7 @@ button,.bt{padding:0 14px;cursor:pointer}.bt{display:inline-flex;align-items:cen
 .bt:focus-within,:focus-visible{outline:3px solid #f2a900;outline-offset:1px}
 input,textarea{width:100%;padding:0 8px}textarea{padding:8px;min-height:110px}
 button.p,button[aria-pressed=true]{background:var(--act);color:var(--on);border-color:var(--act);font-weight:700}
-button:disabled{opacity:.45}label{font-size:14px;color:var(--mut)}label input{color:var(--ink);font-size:16px}
+button:disabled{opacity:.45}label{font-size:14px;color:var(--mut)}label input,label textarea{color:var(--ink);font-size:16px}
 .fila{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.s{font-size:14px;color:var(--mut)}.sep{margin-top:32px!important}
 header{background:var(--deep);color:#fff;padding:18px 0 14px}header .w{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end}header button{background:transparent;color:#fff;border-color:#ffffff80}
 #vivo{background:var(--agua);padding:14px 0}#vivo .w{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;align-items:center}
@@ -22,6 +22,6 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;pad
 #nl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:end}#nl button{grid-column:1/-1}
 .l{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 48px;gap:6px;align-items:center;margin-top:6px;text-align:right}.l input{text-align:right;padding:0 6px}.l button{padding:0}.l.h{font-size:13px;color:var(--mut)}
 .no>:not(button){opacity:.45;text-decoration:line-through}.mal,.mal input{color:var(--bad);border-color:var(--bad)}
-#datos{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}summary{min-height:44px;padding-top:10px;cursor:pointer;font-weight:500}details button{margin-top:8px}
+#datos,#dinf{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}summary{min-height:44px;padding-top:10px;cursor:pointer;font-weight:500}details button{margin-top:8px}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
