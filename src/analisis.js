@@ -33,7 +33,7 @@ export function evaluar(E, A) {
     if (f === 'b' && A.b > 0) cifras.push([es(r.T / A.b) + ' m/día', 'Conductividad hidráulica']);
     if (r.S) cifras.push([r.S.toExponential(1).replace('.', ','), 'Almacenamiento']);
   }
-  if (!isFinite(n0)) notas.push('Escribe el nivel estático en los datos de la prueba para calcular el abatimiento.');
+  if (!isFinite(n0)) notas.push('Falta el minuto 0, el nivel estático. Sin él no se puede calcular el abatimiento.');
   if (!(q > 0)) notas.push('Escribe el caudal para calcular la transmisividad.');
   for (const x of A.malas) {
     const t = `Minuto ${es(x.t)}: el nivel está ${es(Math.abs(x.d), 2)} m ${x.d > 0 ? 'más profundo' : 'más arriba'} que sus vecinos.`;

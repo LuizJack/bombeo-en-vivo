@@ -13,7 +13,7 @@ No necesita compilación. Con HTTPS se instala en el celular y funciona sin señ
 
 ## Horario de lecturas
 
-2, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 90, 105, 120, 140, 160, 180, 210, 240, 270, 300, 330, 360 y luego cada hora. Se cambia en `HORARIO`, en `src/calculo.js`.
+El minuto 0 es el nivel estático, medido justo antes de encender. Después: 2, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 90, 105, 120, 140, 160, 180, 210, 240, 270, 300, 330, 360 y luego cada hora. Se cambia en `HORARIO`, en `src/calculo.js`.
 
 ## Archivos
 

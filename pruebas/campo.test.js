@@ -31,3 +31,7 @@ test('Una copia dañada no bloquea la app', () => {
   const E = normalizar({ p: { n0: '3,77', x: 1 }, L: [null, 5, { f: 'b', t: 2, n: 3.9 }], win: { b: ['a', 5] }, fase: 'z' });
   assert.equal(E.L.length, 1); assert.equal(E.fase, 'b'); assert.deepEqual(E.win.b, [null, 5]); assert.deepEqual(E.p, { n0: '3,77' });
 });
+test('El minuto 0 de una copia pasa a ser el nivel estático', () => {
+  const E = normalizar({ p: {}, L: [{ f: 'b', t: 0, n: 3.77 }, { f: 'b', t: 2, n: 3.9 }] });
+  assert.equal(E.p.n0, '3.77'); assert.deepEqual(E.L.map(l => l.t), [2]);
+});

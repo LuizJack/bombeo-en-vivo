@@ -61,6 +61,7 @@ export function crearInforme(jsPDF, E) {
   const X = [0, 38, 66, 94, 126].map(x => M + x);
   const cab = () => { d.setFillColor(...AZUL); d.rect(M, y - 4.6, ANCHO, 7, 'F'); letra(9.5, true, [255, 255, 255]); ['Fase', 'Minuto', 'Nivel (m)', 'Caudal (L/s)', 'Abatimiento (m)'].forEach((t, i) => d.text(t, X[i] + 2, y)); d.text('Usada', M + ANCHO - 2, y, { align: 'right' }); y += 7; };
   titulo('Tabla de campo', 40); cab();
+  if (isFinite(num(p.n0))) { letra(9.5, true); ['Estático', '0', es(num(p.n0), 2), '-', '0,00'].forEach((t, i) => d.text(t, X[i] + 2, y)); d.text('Sí', M + ANCHO - 2, y, { align: 'right' }); d.setDrawColor(...LINEA); d.setLineWidth(.1); d.line(M, y + 1.5, M + ANCHO, y + 1.5); y += 5.2; }
   for (const A of [b, r]) for (const q of A.P) {
     if (y + 5 > FONDO) { pagina(); cab(); }
     const l = E.L[q.id], no = q.off || A.idm.has(q.id); letra(9.5, false, no ? ROJO : TINTA);
