@@ -83,11 +83,11 @@ export function cambioPendiente(lecturas) {
   return k > 1.5 ? { tipo: 'barrera', k } : k < 0.6 ? { tipo: 'recarga', k } : null;
 }
 
-// Minutos en que toca leer, contados desde el encendido o el apagado
+// Minutos de lectura de la planilla de campo, contados desde el encendido o el apagado. Después de 720, cada hora.
+export const HORARIO = [2, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 90, 105, 120, 140, 160, 180, 210, 240, 270, 300, 330, 360, 420, 480, 540, 600, 660, 720];
 export function siguienteLectura(min) {
-  const tramos = [[10, 1], [20, 2], [60, 5], [120, 10], [360, 30], [Infinity, 60]];
-  let t = 0;
-  for (const [fin, paso] of tramos) while (t < fin) { t += paso; if (t > min + 1e-9) return t; }
+  const fin = HORARIO.at(-1);
+  return min + 1e-9 < fin ? HORARIO.find(t => t > min + 1e-9) : fin + 60 * (Math.floor((min - fin) / 60 + 1e-9) + 1);
 }
 
 // Minuto desde el que el nivel ya no baja (tolerancia en m, al menos medio ciclo logarítmico)
@@ -107,7 +107,9 @@ export const corregirLibre = (s, b) => s - s * s / (2 * b);
 
 // Lectura que toca ahora: la siguiente a la última hecha o, si se saltaron varias, la más reciente ya vencida
 export function lecturaPendiente(ultima, ahora) {
-  let p = siguienteLectura(ultima + 0.25);
+  let p = siguienteLectura(ultima);
+  const previa = HORARIO.findLast(t => t <= ultima) ?? 0;
+  if (p - ultima < 0.2 * (p - (p > 720 ? p - 60 : previa))) p = siguienteLectura(p); // se tomó un poco antes de la hora
   for (let n = siguienteLectura(p); n <= ahora; n = siguienteLectura(n)) p = n;
   return p;
 }

@@ -1,4 +1,4 @@
-import { lecturaPendiente } from './calculo.js';
+import { lecturaPendiente, siguienteLectura } from './calculo.js';
 import { num, es, tb, puntos, analizar, evaluar } from './analisis.js';
 import { crearInforme } from './informe.js';
 import { ejemplo } from './ejemplo.js';
@@ -84,7 +84,11 @@ function proxima(m) { // ignora minutos futuros mal digitados para no silenciar 
   const f = E.t1 ? 'r' : 'b';
   return lecturaPendiente(Math.max(0, ...E.L.filter(l => l.f === f).map(l => num(l.t)).filter(t => t <= m + 1)), m);
 }
+// Al pasar una planilla, el minuto vacío toma el siguiente del horario
+const sugerido = () => siguienteLectura(Math.max(0, ...E.L.filter(l => l.f === E.fase).map(l => num(l.t)).filter(isFinite)));
+const enVivo = () => enCurso() && E.fase === (E.t1 ? 'r' : 'b');
 function reloj() {
+  $('xt').placeholder = enVivo() ? 'ahora' : es(sugerido());
   $('on').hidden = !!E.t0 || !!E.ej || E.listo; $('off').hidden = !enCurso() || !!E.t1; $('fin').hidden = !enCurso() || !E.t1;
   if (!enCurso()) { $('reloj').textContent = hms(tb(E)); $('estado').textContent = E.ej ? 'Prueba de ejemplo, terminada' : E.listo ? 'Prueba terminada' : 'Lista para empezar'; $('falta').textContent = $('faltaT').textContent = ''; $('falta').className = ''; return; }
   const m = minutos(), p = proxima(m), d = p - m;
@@ -102,8 +106,8 @@ $('fin').onclick = () => { marca(); E.listo = true; candado?.release?.(); reloj(
 
 // ---------- eventos ----------
 $('nl').onsubmit = e => {
-  e.preventDefault(); const n = num($('xn').value), vivo = enCurso() && E.fase === (E.t1 ? 'r' : 'b'); let t = num($('xt').value);
-  if (!isFinite(t) && vivo) t = +minutos().toFixed(2);
+  e.preventDefault(); const n = num($('xn').value), vivo = enVivo(); let t = num($('xt').value);
+  if (!isFinite(t)) t = vivo ? +minutos().toFixed(2) : sugerido();
   if (vivo && t > minutos() + 1) return di(`El minuto ${es(t)} todavía no ha pasado. Revisa el número o déjalo vacío para usar la hora actual.`);
   if (!(t > 0)) return di('Escribe el minuto de la lectura.'); if (!isFinite(n)) return di('Escribe el nivel del agua en metros.');
   marca(); E.L.push({ f: E.fase, t, n, q: num($('xq').value) > 0 ? num($('xq').value) : '', off: false }); E.ej = false;
