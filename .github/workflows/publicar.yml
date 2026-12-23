@@ -1,7 +1,7 @@
 name: Probar y publicar
 on:
   push:
-    branches: [main]
+    branches: [main, master]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -18,7 +18,7 @@ jobs:
   publicar:
     needs: pruebas
     # GitHub Pages necesita repositorio público en el plan gratuito. Con GitHub Pro, quita la condición de "private".
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !github.event.repository.private
+    if: github.ref_name == github.event.repository.default_branch && github.event_name != 'pull_request' && !github.event.repository.private
     runs-on: ubuntu-latest
     permissions:
       contents: read

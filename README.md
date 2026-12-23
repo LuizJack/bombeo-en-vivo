@@ -24,7 +24,7 @@ No necesita compilación. Con HTTPS se instala en el celular y funciona sin señ
 
 ## Publicar
 
-`.github/workflows/publicar.yml` corre las pruebas en cada pull request y en `main`. Con el repositorio público, también publica la app en GitHub Pages. Antes hay que elegir **Settings > Pages > Source: GitHub Actions**.
+`.github/workflows/publicar.yml` corre las pruebas en cada pull request y en la rama principal. Con el repositorio público, también publica la app en GitHub Pages. Antes hay que elegir **Settings > Pages > Source: GitHub Actions**.
 
 ## Límites
 
