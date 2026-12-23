@@ -15,19 +15,14 @@ jobs:
         with:
           node-version: 22
       - run: npm test
-  publicar:
+  empaquetar:
     needs: pruebas
     # GitHub Pages necesita repositorio público en el plan gratuito. Con GitHub Pro, quita la condición de "private".
     if: github.ref_name == github.event.repository.default_branch && github.event_name != 'pull_request' && !github.event.repository.private
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    concurrency: publicar
-    environment:
-      name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
+      pages: read
     steps:
       - uses: actions/checkout@v7
       - name: Preparar solo los archivos de la app
@@ -40,5 +35,17 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+  # Va en un trabajo aparte para que GitHub alcance a registrar el paquete antes de publicarlo
+  publicar:
+    needs: empaquetar
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency: publicar
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
       - id: pages
         uses: actions/deploy-pages@v5
