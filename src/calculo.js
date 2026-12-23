@@ -104,3 +104,23 @@ export const tiempoAlmacenamiento = (radio, T) => 25 * radio * radio / T * 1440;
 
 // Corrección de Jacob para acuífero libre de espesor saturado b
 export const corregirLibre = (s, b) => s - s * s / (2 * b);
+
+// Lectura que toca ahora: la siguiente a la última hecha o, si se saltaron varias, la más reciente ya vencida
+export function lecturaPendiente(ultima, ahora) {
+  let p = siguienteLectura(ultima + 0.25);
+  for (let n = siguienteLectura(p); n <= ahora; n = siguienteLectura(n)) p = n;
+  return p;
+}
+
+// Tramo de cálculo. fijo: [izq, der], donde null significa automático y sigue a las lecturas nuevas.
+export function tramo(xs, fase, fijo, est = null) {
+  if (!xs.length) return null;
+  const mn = Math.min(...xs), mx = Math.max(...xs), fin = est ?? mx;
+  const auto = fase === 'b' ? [fin > 30 ? Math.max(mn, Math.min(10, fin / 3)) : mn, fin] : [mn, Math.min(mx, mn * 30)];
+  const w = [fijo?.[0] ?? auto[0], fijo?.[1] ?? auto[1]];
+  if (w[0] >= w[1]) { if (fijo?.[1] == null) w[1] = mx; else if (fijo?.[0] == null) w[0] = mn; }
+  return w;
+}
+
+// 'peligro' si el agua está a menos del margen (m) sobre la bomba
+export const nivelBomba = (nivel, bomba, margen = 2) => bomba > 0 && nivel >= bomba - margen ? 'peligro' : null;
