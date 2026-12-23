@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Bombeo en vivo</title>
+<meta name="claude:search" content="App de campo para pruebas de bombeo en pozos de agua. Cronometra las lecturas de nivel, dibuja el abatimiento en escala semilogarítmica, calcula transmisividad con Cooper-Jacob y recuperación de Theis, y avisa de lecturas raras. Parecida a AQTESOLV o AquiferTest, pero para usar mientras la bomba está encendida.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#075069">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icono.svg">
+<link rel="stylesheet" href="src/estilos.css">
+</head>
+<body>
+<header><div class="w"><div><h1>Bombeo en vivo</h1><p id="sub"></p></div><div class="fila"><button id="undo" disabled>Deshacer</button><button id="nueva">Nueva prueba</button><button id="ej">Ejemplo</button></div></div></header>
+
+<section id="vivo"><div class="w">
+  <div class="relojes"><div><b id="reloj">0:00</b><span id="estado"></span></div><div><b id="falta"></b><span id="faltaT"></span></div></div>
+  <div class="fila"><button id="on" class="p">Encendí la bomba</button><button id="off" class="p">Apagué la bomba</button><button id="fin">Terminar prueba</button></div>
+</div></section>
+
+<nav class="w fila" role="group" aria-label="Fase"><button id="fb">Bombeo</button><button id="fr">Recuperación</button></nav>
+<svg id="fig" role="img" aria-label="Abatimiento contra tiempo en escala logarítmica"><g id="g"></g><g id="hs"></g></svg>
+<div class="w"><p class="s">Arrastra las dos barras para elegir el tramo recto que se usa en el cálculo.</p>
+  <div id="cifras"></div><div id="avisos" role="status"></div></div>
+
+<main class="w">
+<section><h2 id="tl">Lecturas de bombeo</h2>
+  <p class="s" id="ejn">Datos de ejemplo inventados, con una lectura mal digitada a propósito.</p>
+  <form id="nl"><label for="xt">Minuto<input id="xt" inputmode="decimal" autocomplete="off"></label><label for="xn">Nivel, m<input id="xn" inputmode="decimal" autocomplete="off"></label><label for="xq">Caudal, L/s<input id="xq" inputmode="decimal" autocomplete="off"></label><button class="p">Guardar</button></form>
+  <p class="s" id="msg" role="status">Nivel medido desde la boca del pozo hasta el agua.</p>
+  <div id="lista"></div>
+  <details><summary>Pegar lecturas desde Excel</summary><p class="s">Una por línea: minuto, nivel y, si lo tienes, caudal. Reemplaza las de esta fase.</p><textarea id="pst" aria-label="Lecturas para pegar" placeholder="1  14,35  8,0"></textarea><button id="pbt">Cargar lecturas</button></details>
+</section>
+<section><h2>Datos de la prueba</h2><div id="datos"></div>
+  <h2 class="sep">Guardar</h2><div class="fila"><button id="csv">Descargar CSV</button><button id="json">Descargar copia</button><label class="bt" for="abrir">Abrir copia<input id="abrir" type="file" accept=".json,application/json"></label></div>
+  <p class="s" id="gmsg" role="status">Todo se guarda solo en este navegador. Descarga una copia al terminar.</p>
+  <p class="s">Resultados preliminares: Cooper-Jacob y Theis suponen un acuífero confinado, homogéneo y extenso. El caudal de explotación debe definirlo un profesional.</p>
+</section>
+</main>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
