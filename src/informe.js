@@ -1,5 +1,5 @@
 // Informe en PDF. Recibe el constructor de jsPDF para poder probarlo en Node.
-import { num, es, dur, tb, analizar, evaluar } from './analisis.js';
+import { num, es, dur, tb, analizar, evaluar, analizarEscalonada } from './analisis.js';
 
 const AZUL = [7, 80, 105], AGUA = [211, 235, 242], TINTA = [12, 36, 48], GRIS = [74, 98, 109], LINEA = [195, 210, 216], ROJO = [198, 42, 18];
 const M = 18, ANCHO = 215.9 - 2 * M, FONDO = 258;
@@ -31,7 +31,7 @@ export function crearInforme(jsPDF, E) {
   // Datos generales
   const b = analizar(E, 'b'), r = analizar(E, 'r'), rb = evaluar(E, b), rr = evaluar(E, r), obs = num(p.r) > 0, ult = b.B.at(-1);
   const u = (v, x) => isFinite(num(v)) ? `${String(v).replace('.', ',')} ${x}` : '', fecha = /^(\d{4})-(\d\d)-(\d\d)$/.exec(p.fecha || '');
-  const ficha = [['Cliente', p.cliente], ['Fecha', fecha ? `${fecha[3]}/${fecha[2]}/${fecha[1]}` : p.fecha], ['Coordenadas', p.coord], ['Profundidad del pozo', u(p.prof, 'm')], ['Diámetro del pozo', u(p.d, 'm')], ['Bomba', p.equipo], ['Profundidad de la bomba', u(p.bomba, 'm')], ['Espesor saturado', u(p.b, 'm')], ['Caudal', b.q > 0 ? es(b.q) + ' L/s' : ''], ['Duración del bombeo', tb(E) > 0 ? dur(tb(E)) : ''], ['Nivel estático', u(p.n0, 'm')], [obs ? 'Nivel final en el pozo de observación' : 'Nivel dinámico final', ult ? es(num(p.n0) + ult.s, 2) + ' m' : ''], ['Abatimiento final', ult ? es(ult.s, 2) + ' m' : ''], ['Niveles medidos en', obs ? `Pozo de observación a ${u(p.r, 'm')}` : 'Pozo bombeado']].filter(x => x[1]);
+  const ficha = [['Cliente', p.cliente], ['Fecha', fecha ? `${fecha[3]}/${fecha[2]}/${fecha[1]}` : p.fecha], ['Coordenadas', p.coord], ['Profundidad del pozo', u(p.prof, 'm')], ['Diámetro del pozo', u(p.d, 'm')], ['Bomba', p.equipo], ['Profundidad de la bomba', u(p.bomba, 'm')], ['Espesor saturado', u(p.b, 'm')], ['Caudal', b.q > 0 ? es(b.q) + ' L/s' : ''], ['Duración del bombeo', tb(E) > 0 ? dur(tb(E)) : ''], ['Nivel estático', u(p.n0, 'm')], [obs ? 'Nivel final en el pozo de observación' : 'Nivel dinámico final', ult ? es(num(p.n0) + ult.sr, 2) + ' m' : ''], ['Abatimiento final', ult ? es(ult.sr, 2) + ' m' : ''], ['Niveles medidos en', obs ? `Pozo de observación a ${u(p.r, 'm')}` : 'Pozo bombeado']].filter(x => x[1]);
   titulo('Datos de la prueba');
   for (let i = 0; i < ficha.length; i += 2) {
     const F = ficha.slice(i, i + 2).map(([n, v]) => { letra(10.5, true); return [n, d.splitTextToSize(limpio(v), ANCHO / 2 - 6)]; }), h = 5.5 + Math.max(...F.map(f => f[1].length)) * 4.8;
@@ -41,14 +41,25 @@ export function crearInforme(jsPDF, E) {
 
   const seccion = (nombre, A, V, metodo) => {
     titulo(nombre, 100); grafica(d, A, y, letra); y += 84;
-    if (A.r) { parrafo(metodo, 9.5); tarjetas(V.cifras); } else parrafo('No hay datos suficientes para calcular la transmisividad en esta fase.');
+    if (A.r) { parrafo(metodo + (A.norm ? ' La gráfica muestra los abatimientos normalizados al caudal medio.' : ''), 9.5); tarjetas(V.cifras); } else parrafo('No hay datos suficientes para calcular la transmisividad en esta fase.');
     y += 2;
   };
   seccion('Bombeo', b, rb, b.r && `Método de Cooper-Jacob, con las lecturas entre los minutos ${es(b.w[0])} y ${es(b.w[1])} (franja sombreada).`);
   if (r.P.length) seccion('Recuperación', r, rr, r.r && `Método de recuperación de Theis, con las lecturas entre t/t' = ${es(r.w[0])} y ${es(r.w[1])} (franja sombreada).`);
 
+  // Prueba escalonada
+  const esc = analizarEscalonada(E);
+  if (esc.r?.valida) {
+    titulo('Prueba escalonada', 60); tarjetas(esc.cifras);
+    const C = [0, 34, 68, 102, 140].map(x => M + x);
+    cabe(8 + esc.pasos.length * 5.2); d.setFillColor(...AZUL); d.rect(M, y - 4.6, ANCHO, 7, 'F'); letra(9.5, true, [255, 255, 255]);
+    ['Caudal (L/s)', 'Nivel (m)', 'Abatimiento (m)', 'Abat. por L/s (m)', 'Eficiencia'].forEach((t, i) => d.text(t, C[i] + 2, y)); y += 7;
+    for (const s of esc.pasos) { letra(9.5); [es(s.q), es(s.n, 2), es(s.s, 2), es(s.s / s.q), es(s.ef) + ' %'].forEach((t, i) => d.text(t, C[i] + 2, y)); d.setDrawColor(...LINEA); d.setLineWidth(.1); d.line(M, y + 1.5, M + ANCHO, y + 1.5); y += 5.2; }
+    y += 6;
+  }
+
   // Interpretación
-  const I = [...rb.informe, ...(r.P.length ? rr.informe : ['No se registraron lecturas de recuperación, que ayudarían a verificar la transmisividad.'])];
+  const I = [...rb.informe, ...(esc.r?.valida ? esc.informe : []), ...(r.P.length ? rr.informe : ['No se registraron lecturas de recuperación, que ayudarían a verificar la transmisividad.'])];
   if (b.r && r.r) { const k = Math.max(b.r.T, r.r.T) / Math.min(b.r.T, r.r.T); I.unshift(`La transmisividad del bombeo (${es(b.r.T)} m²/día) y la de la recuperación (${es(r.r.T)} m²/día) ${k < 1.25 ? 'son consistentes entre sí' : `difieren ${es(k)} veces, así que conviene revisar los tramos elegidos y las condiciones de la prueba`}.`); }
   titulo('Interpretación', 26); I.forEach(punto); y += 4;
   if (String(p.obs || '').trim()) { titulo('Observaciones', 24); parrafo(p.obs); y += 4; }
@@ -65,7 +76,7 @@ export function crearInforme(jsPDF, E) {
   for (const A of [b, r]) for (const q of A.P) {
     if (y + 5 > FONDO) { pagina(); cab(); }
     const l = E.L[q.id], no = q.off || A.idm.has(q.id); letra(9.5, false, no ? ROJO : TINTA);
-    [A.f === 'b' ? 'Bombeo' : 'Recuperación', es(q.t), es(num(l.n), 2), es(num(l.q), 2) || '-', es(q.s, 2)].forEach((t, i) => d.text(t, X[i] + 2, y)); d.text(no ? 'No' : 'Sí', M + ANCHO - 2, y, { align: 'right' });
+    [A.f === 'b' ? 'Bombeo' : 'Recuperación', es(q.t), es(num(l.n), 2), es(num(l.q), 2) || '-', es(q.sr, 2)].forEach((t, i) => d.text(t, X[i] + 2, y)); d.text(no ? 'No' : 'Sí', M + ANCHO - 2, y, { align: 'right' });
     d.setDrawColor(...LINEA); d.setLineWidth(.1); d.line(M, y + 1.5, M + ANCHO, y + 1.5); y += 5.2;
   }
 
@@ -91,6 +102,10 @@ function grafica(d, A, y, letra) {
   if (A.r) { // recorta la recta al marco
     let [k0, k1] = [a, b]; for (const s of [mn, mx]) { const k = (s - A.r.a) / A.r.b; if (s === mn) k0 = Math.max(k0, k); else k1 = Math.min(k1, k); }
     if (k1 > k0) { d.setDrawColor(...TINTA); d.setLineWidth(.6); d.line(X(10 ** k0), Y(A.r.a + A.r.b * k0), X(10 ** k1), Y(A.r.a + A.r.b * k1)); }
+  }
+  if (A.modelo) { // curva del modelo, en trazos cortos y solo dentro del marco
+    d.setDrawColor(...AZUL); d.setLineWidth(.5); let ant = null;
+    for (let i = 0; i <= 120; i++) { const k = a + (b - a) * i / 120, s = A.modelo.s(10 ** k), q = isFinite(s) && s >= mn && s <= mx ? [X(10 ** k), Y(s)] : null; if (q && ant && i % 3) d.line(...ant, ...q); ant = q; }
   }
   d.setLineWidth(.35);
   for (const p of A.P) { const m = A.idm.has(p.id) || p.off; d.setDrawColor(...(m ? ROJO : TINTA)); d.setFillColor(...(m ? ROJO : [255, 255, 255])); d.circle(X(p.x), Y(p.s), m ? 1.2 : 1, 'FD'); }

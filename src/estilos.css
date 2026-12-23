@@ -16,13 +16,17 @@ header{background:var(--deep);color:#fff;padding:18px 0 14px}header .w{display:f
 .relojes{display:flex;gap:32px}.relojes b{display:block;font-size:32px;line-height:1.1;font-variant-numeric:tabular-nums}.relojes span{font-size:14px}.ya{color:var(--bad)}
 nav{padding-block:14px 0}
 #fig{display:block;width:100%;height:clamp(300px,48vh,500px);user-select:none;-webkit-user-select:none}#hs *{touch-action:none;cursor:ew-resize}
-#cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:16px;padding:16px 0}#cifras b{display:block;font-size:26px;line-height:1.15}#cifras span{font-size:14px;color:var(--mut)}
-#avisos p{padding:10px 0;border-top:1px solid var(--line);font-weight:500}#avisos .m{color:var(--bad)}
+.cf{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:16px;padding:16px 0}.cf b{display:block;font-size:26px;line-height:1.15}.cf span{font-size:14px;color:var(--mut)}
+.av p{padding:10px 0;border-top:1px solid var(--line);font-weight:500}.av .m{color:var(--bad)}
+.grave{margin:12px 0 0;padding:10px 12px;border:2px solid var(--bad);border-radius:8px;color:var(--bad);font-weight:700}
+nav{justify-content:space-between}
+.l.e{grid-template-columns:repeat(5,1fr)}.l.e span{padding:6px 0}
+.hp{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.hp>div{flex:1}.hp b,.hp span{display:block}.hp button{margin:0}
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;padding-block:32px}main section>*+*{margin-top:12px}
 #nl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:end}#nl button{grid-column:1/-1}
 .l{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 48px;gap:6px;align-items:center;margin-top:6px;text-align:right}.l input{text-align:right;padding:0 6px}.l button{padding:0}.l.h{font-size:13px;color:var(--mut)}
 .no>:not(button){opacity:.45;text-decoration:line-through}.mal,.mal input{color:var(--bad);border-color:var(--bad)}
 .est{grid-column:3/-1;font-weight:500}
-#datos,#dinf{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}summary{min-height:44px;padding-top:10px;cursor:pointer;font-weight:500}details button{margin-top:8px}
+#datos,#dinf{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}#dinf button{margin:0}summary{min-height:44px;padding-top:10px;cursor:pointer;font-weight:500}details button{margin-top:8px}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

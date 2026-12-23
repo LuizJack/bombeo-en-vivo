@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#075069">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icono.svg">
+<link rel="apple-touch-icon" href="iconos/icono-180.png">
 <link rel="stylesheet" href="src/estilos.css">
 </head>
 <body>
@@ -18,10 +19,11 @@
   <div class="fila"><button id="on" class="p">Encendí la bomba</button><button id="off" class="p">Apagué la bomba</button><button id="fin">Terminar prueba</button></div>
 </div></section>
 
-<nav class="w fila" role="group" aria-label="Fase"><button id="fb">Bombeo</button><button id="fr">Recuperación</button></nav>
-<svg id="fig" role="img" aria-label="Abatimiento contra tiempo en escala logarítmica"><g id="g"></g><g id="hs"></g></svg>
-<div class="w"><p class="s">Arrastra las dos barras para elegir el tramo recto que se usa en el cálculo.</p>
-  <div id="cifras"></div><div id="avisos" role="status"></div></div>
+<div class="w"><p id="alm" class="grave" role="alert" hidden>No pude guardar en este teléfono. Descarga una copia ahora para no perder las lecturas.</p><p id="pant" class="grave" role="alert" hidden>Este teléfono no deja mantener la pantalla encendida. Desactiva el bloqueo automático mientras dura la prueba, o no oirás los avisos.</p></div>
+<nav class="w fila"><div class="fila" role="group" aria-label="Fase"><button id="fb">Bombeo</button><button id="fr">Recuperación</button></div><div class="fila" role="group" aria-label="Tipo de gráfica"><button id="vs">Semilog</button><button id="vd">Derivada</button></div></nav>
+<svg id="fig" role="img" aria-label="Abatimiento contra tiempo"><g id="g"></g><g id="hs"></g></svg>
+<div class="w"><p class="s" id="gp"></p>
+  <div id="cifras" class="cf"></div><div id="avisos" class="av" role="status"></div></div>
 
 <main class="w">
 <section><h2 id="tl">Lecturas de bombeo</h2>
@@ -30,11 +32,13 @@
   <p class="s" id="msg" role="status">Nivel medido desde la boca del pozo hasta el agua.</p>
   <div id="lista"></div>
   <details><summary>Pegar lecturas desde Excel</summary><p class="s">Una por línea: minuto, nivel y, si lo tienes, caudal. Reemplaza las de esta fase.</p><textarea id="pst" aria-label="Lecturas para pegar" placeholder="1  14,35  8,0"></textarea><button id="pbt">Cargar lecturas</button></details>
+  <details><summary>Prueba escalonada</summary><p class="s">Un escalón por línea: caudal en L/s y nivel al final del escalón, en m. Todos los escalones deben durar lo mismo. El abatimiento se mide desde el nivel estático (minuto 0).</p><textarea id="ept" aria-label="Escalones: caudal y nivel" placeholder="4  13,20"></textarea><div id="esr" role="status"></div></details>
 </section>
 <section><h2>Datos de la prueba</h2><div id="datos"></div>
   <details><summary>Datos para el informe</summary><div id="dinf"></div></details>
-  <h2 class="sep">Guardar</h2><div class="fila"><button id="pdf" class="p">Informe PDF</button><button id="csv">Descargar CSV</button><button id="json">Descargar copia</button><label class="bt" for="abrir">Abrir copia<input id="abrir" type="file" accept=".json,application/json"></label></div>
+  <h2 class="sep">Guardar</h2><div class="fila"><button id="pdf" class="p">Informe PDF</button><button id="comp" hidden>Compartir informe</button><button id="csv">Descargar CSV</button><button id="json">Descargar copia</button><label class="bt" for="abrir">Abrir copia<input id="abrir" type="file" accept=".json,application/json"></label></div>
   <p class="s" id="gmsg" role="status">Todo se guarda solo en este navegador. Descarga una copia al terminar.</p>
+  <details id="hist" hidden><summary>Pruebas guardadas en este teléfono</summary><div id="hl"></div></details>
   <p class="s">Resultados preliminares: Cooper-Jacob y Theis suponen un acuífero confinado, homogéneo y extenso. El caudal de explotación debe definirlo un profesional.</p>
 </section>
 </main>
