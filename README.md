@@ -9,12 +9,13 @@ npm run dev    # http://localhost:5173
 npm test       # pruebas de los cálculos
 ```
 
-No necesita compilación. Con HTTPS (o en localhost) se instala en el celular y funciona sin señal.
+No necesita compilación. Con HTTPS se instala en el celular y funciona sin señal. En localhost no se guarda, para que veas tus cambios al recargar.
 
 ## Archivos
 
 - `src/calculo.js`: Theis, Cooper-Jacob, recuperación y detección de lecturas raras. Sin interfaz.
 - `src/app.js`: pantalla, cronómetro, gráfica y archivos.
+- `src/estado.js`: estado de la prueba y limpieza de copias dañadas.
 - `src/ejemplo.js`: prueba inventada (T = 180 m²/día).
 - `sw.js`: uso sin conexión. Sube `VERSION` al cambiar archivos.
 

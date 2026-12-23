@@ -1,0 +1,17 @@
+// Estado de una prueba. Limpia lo que venga de un archivo o del navegador para que nunca bloquee la app.
+export const vacia = () => ({ p: {}, L: [], fase: 'b', win: {}, t0: null, t1: null, listo: false });
+
+const texto = v => typeof v === 'string' || (typeof v === 'number' && isFinite(v)) ? v : '';
+const positivo = v => typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
+
+export function normalizar(q) {
+  if (!q || typeof q !== 'object' || !Array.isArray(q.L) || !q.p || typeof q.p !== 'object') return null;
+  const E = vacia();
+  for (const k of ['nombre', 'lugar', 'n0', 'q', 'bomba', 'tb', 'd', 'b', 'r']) if (texto(q.p[k]) !== '') E.p[k] = String(q.p[k]);
+  E.L = q.L.filter(l => l && typeof l === 'object' && ['b', 'r'].includes(l.f)).map(l => ({ f: l.f, t: texto(l.t), n: texto(l.n), q: texto(l.q), off: !!l.off }));
+  if (q.fase === 'r') E.fase = 'r';
+  for (const f of ['b', 'r']) if (Array.isArray(q.win?.[f])) E.win[f] = [positivo(q.win[f][0]), positivo(q.win[f][1])];
+  E.t0 = positivo(q.t0); E.t1 = E.t0 ? positivo(q.t1) : null; E.listo = !!q.listo;
+  if (q.ej) E.ej = true;
+  return E;
+}
